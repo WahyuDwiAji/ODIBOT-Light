@@ -1,0 +1,585 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public, non-PII player ranking record showing badge count, fastest mission completion time, stars, and mission count.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public player nickname shown on the leaderboard.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "skinId": {
+          "type": "string",
+          "description": "Selected Odibot robot skin.",
+          "enum": ["CYAN", "NEKO_MOCHI", "NEON_VOLT", "DINO_CUB", "CYBER_PINK", "COSMIC_BUNNY", "EMERALD", "GOLDEN"]
+        },
+        "badgeCount": {
+          "type": "integer",
+          "description": "Total unlocked achievement badges (0 to 20)."
+        },
+        "fastestMissionMs": {
+          "type": "integer",
+          "description": "Fastest mission completion duration in milliseconds (0 if not yet timed)."
+        },
+        "fastestLevelTitle": {
+          "type": "string",
+          "description": "Title of the mission completed in fastest time.",
+          "maxLength": 80
+        },
+        "completedMissions": {
+          "type": "integer",
+          "description": "Total unique missions completed (0 to 150)."
+        },
+        "totalStars": {
+          "type": "integer",
+          "description": "Total efficiency stars earned (0 to 450)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when leaderboard entry was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "skinId",
+        "badgeCount",
+        "fastestMissionMs",
+        "fastestLevelTitle",
+        "completedMissions",
+        "totalStars",
+        "updatedAt"
+      ]
+    },
+    "UserProfileProgress": {
+      "title": "UserProfileProgress",
+      "description": "Private user cloud save containing account metadata, completed levels, unlocked badges, quiz scores, joined classroom code, and gameplay stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Authenticated user email (private to owner).",
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "customSkin": {
+          "type": "string",
+          "description": "Selected Odibot robot skin.",
+          "enum": ["CYAN", "NEKO_MOCHI", "NEON_VOLT", "DINO_CUB", "CYBER_PINK", "COSMIC_BUNNY", "EMERALD", "GOLDEN"]
+        },
+        "spentStars": {
+          "type": "integer",
+          "description": "Total stars spent in Odibot Star Exchange Shop (0 to 600 including quest bonus stars)."
+        },
+        "unlockedShopItems": {
+          "type": "array",
+          "description": "List of unlocked Star Exchange shop item IDs (max 20 items)."
+        },
+        "equippedItems": {
+          "type": "object",
+          "description": "Map of equipped shop item slots { headgear, trail, companion }."
+        },
+        "currentLevelId": {
+          "type": "string",
+          "description": "Most recent active level ID.",
+          "maxLength": 32
+        },
+        "unlockedZones": {
+          "type": "array",
+          "description": "List of unlocked zone IDs (max 10 items)."
+        },
+        "completedLevels": {
+          "type": "object",
+          "description": "Map of levelId -> { stars, bestBlockCount }."
+        },
+        "completedBonusLevels": {
+          "type": "object",
+          "description": "Map of levelId -> true for missions whose optional bonus objective was cleared."
+        },
+        "unlockedBadges": {
+          "type": "object",
+          "description": "Map of badgeId -> ISO timestamp string."
+        },
+        "quizScores": {
+          "type": "object",
+          "description": "Map of quizId -> { score, total, bestPercent, completedAt }."
+        },
+        "joinedRoomCode": {
+          "type": "string",
+          "description": "Optional active classroom room code joined by the student.",
+          "maxLength": 16
+        },
+        "stats": {
+          "type": "object",
+          "description": "Gameplay & gamification metrics including fastDebugSolves, totalPerfectRuns, fastestMissionMs, fastestLevelTitle, bonusXp, bonusStars, bonusObjectivesCleared, winStreak, bestWinStreak, and firstTrySolves."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last cloud save."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "customSkin",
+        "currentLevelId",
+        "unlockedZones",
+        "completedLevels",
+        "unlockedBadges",
+        "stats",
+        "updatedAt"
+      ]
+    },
+    "LiveClassroomRoom": {
+      "title": "LiveClassroomRoom",
+      "description": "Teacher-created live classroom assignment room identified by a short room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "fase": {
+          "type": "string",
+          "enum": ["FASE_C", "FASE_D", "FASE_E"]
+        },
+        "levelIds": {
+          "type": "array",
+          "description": "Assigned level IDs (1 to 60 items)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "CLOSED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "teacherUid",
+        "teacherName",
+        "className",
+        "schoolName",
+        "title",
+        "fase",
+        "levelIds",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveClassroomStudent": {
+      "title": "LiveClassroomStudent",
+      "description": "Real-time student progress record inside a live classroom room.",
+      "type": "object",
+      "properties": {
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "roomCode": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "totalAssigned": {
+          "type": "integer"
+        },
+        "totalStars": {
+          "type": "integer"
+        },
+        "quizScoreAvg": {
+          "type": "integer"
+        },
+        "currentLevelId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "completedLevelIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentUid",
+        "roomCode",
+        "teacherUid",
+        "studentName",
+        "completedCount",
+        "totalAssigned",
+        "totalStars",
+        "quizScoreAvg",
+        "currentLevelId",
+        "completedLevelIds",
+        "updatedAt"
+      ]
+    },
+    "CommunityLevel": {
+      "title": "CommunityLevel",
+      "description": "User-authored Sandbox puzzle level published to the Community Sandbox Hub using native map arrays.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["MUDAH", "SEDANG", "SULIT"]
+        },
+        "fase": {
+          "type": "string",
+          "enum": ["FASE_C", "FASE_D", "FASE_E"]
+        },
+        "gridSize": {
+          "type": "integer"
+        },
+        "startPos": {
+          "type": "object"
+        },
+        "startDir": {
+          "type": "string",
+          "enum": ["NORTH", "EAST", "SOUTH", "WEST"]
+        },
+        "maxBlocksFor3Stars": {
+          "type": "integer"
+        },
+        "tilesFlat": {
+          "type": "array",
+          "description": "Flat list of tile objects (no JSON strings)."
+        },
+        "likesCount": {
+          "type": "integer"
+        },
+        "playsCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "authorName",
+        "title",
+        "difficulty",
+        "fase",
+        "gridSize",
+        "startPos",
+        "startDir",
+        "maxBlocksFor3Stars",
+        "tilesFlat",
+        "likesCount",
+        "playsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityLevelLike": {
+      "title": "CommunityLevelLike",
+      "description": "Atomic per-user like receipt enforcing one like per user per community level.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "LiveQuizSession": {
+      "title": "LiveQuizSession",
+      "description": "Real-time Kahoot-style live quiz game session hosted by a teacher or presenter and joined via 6-character PIN.",
+      "type": "object",
+      "properties": {
+        "pin": {
+          "type": "string",
+          "description": "6-character live game PIN matching document ID.",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "quizPackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["LOBBY", "QUESTION", "REVEAL", "PODIUM"]
+        },
+        "currentQuestionIndex": {
+          "type": "integer"
+        },
+        "timeLimitSec": {
+          "type": "integer"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Ordered list of live quiz question objects (1 to 20 items)."
+        },
+        "answerCounts": {
+          "type": "array",
+          "description": "4-element integer array [A, B, C, D] for the active question reveal chart."
+        },
+        "leaderboardTop": {
+          "type": "array",
+          "description": "Top 10 ranked participant summary snapshots updated on reveal and podium."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pin",
+        "hostUid",
+        "hostName",
+        "title",
+        "quizPackId",
+        "status",
+        "currentQuestionIndex",
+        "timeLimitSec",
+        "questions",
+        "answerCounts",
+        "leaderboardTop",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveQuizParticipant": {
+      "title": "LiveQuizParticipant",
+      "description": "Real-time player state and cumulative Kahoot score inside a live quiz session.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pin": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "skinId": {
+          "type": "string",
+          "enum": ["CYAN", "NEKO_MOCHI", "NEON_VOLT", "DINO_CUB", "CYBER_PINK", "COSMIC_BUNNY", "EMERALD", "GOLDEN"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "lastAnsweredIndex": {
+          "type": "integer"
+        },
+        "lastAnswerChoice": {
+          "type": "integer"
+        },
+        "lastPointsEarned": {
+          "type": "integer"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "pin",
+        "hostUid",
+        "displayName",
+        "skinId",
+        "score",
+        "streak",
+        "correctCount",
+        "lastAnsweredIndex",
+        "lastAnswerChoice",
+        "lastPointsEarned",
+        "joinedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Public non-PII leaderboard records indexed by Firebase Auth userId."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfileProgress"
+      },
+      "description": "Private cloud backup of user progress, badges, quiz scores, and PII strictly accessible only to the owning user."
+    },
+    "/classrooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/LiveClassroomRoom"
+      },
+      "description": "Teacher-managed live classroom rooms."
+    },
+    "/classrooms/{roomCode}/students/{studentUid}": {
+      "schema": {
+        "$ref": "#/entities/LiveClassroomStudent"
+      },
+      "description": "Student live progress records readable by the classroom teacher and owning student."
+    },
+    "/community_levels/{levelId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityLevel"
+      },
+      "description": "Public Sandbox levels published by verified users."
+    },
+    "/community_levels/{levelId}/likes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityLevelLike"
+      },
+      "description": "Per-user atomic like markers for community levels."
+    },
+    "/live_quiz_sessions/{pin}": {
+      "schema": {
+        "$ref": "#/entities/LiveQuizSession"
+      },
+      "description": "Host-controlled real-time Kahoot-style live quiz rooms."
+    },
+    "/live_quiz_sessions/{pin}/participants/{participantUid}": {
+      "schema": {
+        "$ref": "#/entities/LiveQuizParticipant"
+      },
+      "description": "Live quiz player answers, streaks, and scores scoped per session PIN."
+    }
+  }
+}
