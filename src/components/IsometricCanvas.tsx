@@ -22,6 +22,8 @@ import {
   Minimize2,
   Route,
   Map as MapIcon,
+  Info,
+  X,
 } from 'lucide-react';
 
 interface Particle {
@@ -206,6 +208,13 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
   followRobotRef.current = followRobot;
   const [showDPad, setShowDPad] = useState(false);
   const [showGhostPath, setShowGhostPath] = useState(true);
+  const [showTileLegend, setShowTileLegend] = useState(false);
+  const [hoveredTile3D, setHoveredTile3D] = useState<{
+    gx: number;
+    gy: number;
+    clientX: number;
+    clientY: number;
+  } | null>(null);
   const [showMinimap, setShowMinimap] = useState(
     () => level.gridWidth >= 7 || level.gridHeight >= 6
   );
@@ -217,8 +226,15 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
     panRef.current = { x: 0, y: 0 };
     setZoom(1);
     setFollowRobot(false);
+    setHoveredTile3D(null);
     setShowMinimap(level.gridWidth >= 7 || level.gridHeight >= 6);
   }, [level.id, level.gridWidth, level.gridHeight]);
+
+  useEffect(() => {
+    if (perspectiveMode !== '3D') {
+      setHoveredTile3D(null);
+    }
+  }, [perspectiveMode]);
 
   useEffect(() => {
     return () => {
@@ -734,61 +750,59 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
       ctx.fillStyle = biomeGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // Layered stylized rolling Mario-style distant hills along lower sky horizon
-      const hillBaseY = height * 0.84;
+      // Subtle outer-space ringed exoplanet seen through the spaceship bridge viewport
       ctx.save();
-      ctx.globalAlpha = isNeonScene ? 0.18 : 0.28;
+      const px = width * 0.84;
+      const py = height * 0.22;
+      const pGrad = ctx.createRadialGradient(px - 14, py - 14, 6, px, py, 44);
+      pGrad.addColorStop(0, '#38BDF8');
+      pGrad.addColorStop(0.65, '#1D4ED8');
+      pGrad.addColorStop(1, '#0B132B');
+      ctx.globalAlpha = isNeonScene ? 0.52 : 0.42;
+      ctx.fillStyle = pGrad;
       ctx.beginPath();
-      ctx.moveTo(0, height);
-      ctx.lineTo(0, hillBaseY - 12);
-      ctx.quadraticCurveTo(width * 0.22, hillBaseY - 56, width * 0.48, hillBaseY - 16);
-      ctx.quadraticCurveTo(width * 0.76, hillBaseY + 14, width, hillBaseY - 34);
-      ctx.lineTo(width, height);
-      ctx.closePath();
-      ctx.fillStyle = curBiome.pathTopClassic;
+      ctx.arc(px, py, 40, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.globalAlpha = isNeonScene ? 0.24 : 0.34;
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(0, height);
-      ctx.lineTo(0, hillBaseY + 14);
-      ctx.quadraticCurveTo(width * 0.3, hillBaseY - 18, width * 0.62, hillBaseY + 10);
-      ctx.quadraticCurveTo(width * 0.85, hillBaseY + 26, width, hillBaseY - 4);
-      ctx.lineTo(width, height);
-      ctx.closePath();
-      ctx.fillStyle = isNeonScene ? curBiome.wallRightNeon : curBiome.elevatedTopClassic;
-      ctx.fill();
+      ctx.ellipse(px, py, 68, 15, -0.22, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
 
-      // Soft stylized 3D sunlit drifting clouds in the upper diorama sky
-      const cloudCount = 4;
-      for (let c = 0; c < cloudCount; c++) {
-        const speed = 5 + c * 1.8;
-        const cx = ((c * (width / 3.2) + animTimeRef.current * speed) % (width + 160)) - 80;
-        const cy = 28 + (c % 2) * 24 + Math.sin(animTimeRef.current * 0.7 + c * 1.9) * 3;
-        const cScale = 0.78 + (c % 3) * 0.16;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(cScale, cScale);
-        ctx.fillStyle = isNeonScene ? 'rgba(186, 230, 253, 0.16)' : 'rgba(255, 255, 255, 0.32)';
-        ctx.beginPath();
-        ctx.arc(-16, 4, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, -1, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(16, 4, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        drawRoundRect(ctx, -22, 2, 44, 13, 6.5);
-        ctx.fill();
-        ctx.fillStyle = isNeonScene ? 'rgba(224, 242, 254, 0.2)' : 'rgba(255, 255, 255, 0.38)';
-        ctx.beginPath();
-        ctx.arc(-2, -3, 9, Math.PI * 1.08, Math.PI * 1.92);
-        ctx.fill();
-        ctx.restore();
-      }
+      // Subtle Spaceship Interior Cabin Window Mullions & Lower Bulkhead Deck Rim
+      ctx.save();
+      ctx.strokeStyle = isNeonScene ? 'rgba(51, 65, 85, 0.58)' : 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.14, 0);
+      ctx.lineTo(width * 0.08, height * 0.78);
+      ctx.moveTo(width * 0.86, 0);
+      ctx.lineTo(width * 0.92, height * 0.78);
+      ctx.stroke();
+
+      // Lower spaceship interior bulkhead console ledge
+      const deckLedgeY = height * 0.84;
+      ctx.fillStyle = isNeonScene ? 'rgba(15, 23, 42, 0.78)' : 'rgba(15, 23, 42, 0.68)';
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, deckLedgeY + 12);
+      ctx.lineTo(width * 0.18, deckLedgeY - 8);
+      ctx.lineTo(width * 0.82, deckLedgeY - 8);
+      ctx.lineTo(width, deckLedgeY + 12);
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, deckLedgeY + 12);
+      ctx.lineTo(width * 0.18, deckLedgeY - 8);
+      ctx.lineTo(width * 0.82, deckLedgeY - 8);
+      ctx.lineTo(width, deckLedgeY + 12);
+      ctx.stroke();
+      ctx.restore();
 
       // Ambient biome sparkles & twinkling arcade starlight
       for (let i = 0; i < 36; i++) {
@@ -2407,7 +2421,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
 
           // Plush Rounded 3D Capsule Dome (Top-Down)
           const topChassisGrad = ctx.createRadialGradient(-3, -3.5, 1.5, 0.5, 0, 14.5);
-          topChassisGrad.addColorStop(0, '#FFFFFF');
+          topChassisGrad.addColorStop(0, '#E2E8F0');
           topChassisGrad.addColorStop(0.32, curSkin.shellLightColor);
           topChassisGrad.addColorStop(0.74, curSkin.primaryColor);
           topChassisGrad.addColorStop(1, curSkin.secondaryColor);
@@ -2972,10 +2986,10 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         ctx.lineWidth = 1.1;
         ctx.stroke();
 
-        // Sleek 3D Glossy Porcelain Tapered Hover-Pod Torso
+        // Sleek 3D Satin-Ceramic Tapered Hover-Pod Torso
         const torsoLightX = -bodyW * 0.24 + screenLookX * 3;
         const torsoGrad = ctx.createRadialGradient(torsoLightX, bodyTopY + 4, 2, 0, bodyTopY + 9, 17);
-        torsoGrad.addColorStop(0, '#FFFFFF');
+        torsoGrad.addColorStop(0, '#E2E8F0');
         torsoGrad.addColorStop(0.3, curSkin.shellLightColor);
         torsoGrad.addColorStop(0.72, curSkin.primaryColor);
         torsoGrad.addColorStop(1, curSkin.secondaryColor);
@@ -3079,7 +3093,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
 
         const helmetLightX = -headW * 0.22 + screenLookX * 4;
         const helmetGrad = ctx.createRadialGradient(helmetLightX, headY + 6, 2.5, 0, headY + 11, 20);
-        helmetGrad.addColorStop(0, '#FFFFFF');
+        helmetGrad.addColorStop(0, '#E2E8F0');
         helmetGrad.addColorStop(0.24, curSkin.shellLightColor);
         helmetGrad.addColorStop(0.66, curSkin.primaryColor);
         helmetGrad.addColorStop(1, curSkin.secondaryColor);
@@ -4543,12 +4557,125 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
   }
 
   const dirLabelMap: Record<Direction, string> = isEn
-    ? { NORTH: 'North (Up)', EAST: 'East (Right)', SOUTH: 'South (Down)', WEST: 'West (Left)' }
-    : { NORTH: 'Utara (Atas)', EAST: 'Timur (Kanan)', SOUTH: 'Selatan (Bawah)', WEST: 'Barat (Kiri)' };
+    ? { NORTH: '↑ North', EAST: '→ East', SOUTH: '↓ South', WEST: '← West' }
+    : { NORTH: '↑ Utara', EAST: '→ Timur', SOUTH: '↓ Selatan', WEST: '← Barat' };
 
   const hasSwitchInLevel =
     level.allowedCommands.includes('TOGGLE_SWITCH') ||
     tiles.some((row) => row.some((t) => t.type === 'SWITCH'));
+
+  const arenaFeatures = {
+    hasElevated: tiles.some((row) => row.some((t) => t.type !== 'EMPTY' && t.height > 0)),
+    hasCrystal: tiles.some((row) => row.some((t) => t.hasCrystal)),
+    hasCrate: tiles.some((row) => row.some((t) => t.hasCrate)),
+    hasHazard: tiles.some((row) => row.some((t) => t.type === 'HAZARD')),
+    hasPortal: tiles.some((row) => row.some((t) => t.type === 'PORTAL')),
+    hasCharger: tiles.some((row) => row.some((t) => t.type === 'CHARGER')),
+    hasColorSensor: tiles.some((row) =>
+      row.some((t) => t.type === 'COLOR_BLUE' || t.type === 'COLOR_YELLOW')
+    ),
+    hasSurprise: tiles.some((row) =>
+      row.some((t) => Boolean(t.surprise && !t.surprise.triggered && !t.surprise.hidden))
+    ),
+  };
+
+  const inspectedTile =
+    hoveredTile3D && perspectiveMode === '3D'
+      ? tiles[hoveredTile3D.gy]?.[hoveredTile3D.gx] ?? null
+      : null;
+
+  const getTileInspectorMeta = (tile: TileData, gx: number, gy: number) => {
+    const isStart = gx === level.startPos.x && gy === level.startPos.y;
+    let title = isEn ? 'Path Tile' : 'Ubin Jalur';
+    let hint =
+      tile.height > 0
+        ? isEn
+          ? `Height +${tile.height}m · Use Jump`
+          : `Tinggi +${tile.height}m · Gunakan Lompat`
+        : isEn
+        ? 'Flat path · Step forward'
+        : 'Jalur datar · Maju 1 langkah';
+    let accent = '#38BDF8';
+
+    if (tile.type === 'GOAL') {
+      title = isEn ? 'Finish Flag ★' : 'Target Finish ★';
+      hint = isEn ? 'Reach this tile to win' : 'Mendarat di sini untuk menang';
+      accent = '#FBBF24';
+    } else if (tile.hasCrate) {
+      title = isEn ? 'Pushable Crate' : 'Peti Dorong';
+      hint = isEn ? 'Use Push Crate in front' : 'Gunakan balok Dorong Peti';
+      accent = '#F59E0B';
+    } else if (tile.hasCrystal) {
+      title = isEn ? 'Energy Crystal 💎' : 'Kristal Energi 💎';
+      hint = isEn ? 'Step here & Collect' : 'Maju ke sini & Ambil Kristal';
+      accent = '#22D3EE';
+    } else if (tile.type === 'COLOR_BLUE') {
+      title = isEn ? 'Blue Sensor Tile' : 'Ubin Sensor Biru';
+      hint = isEn ? 'Triggers If-Color Blue' : 'Memicu syarat Jika Warna Biru';
+      accent = '#38BDF8';
+    } else if (tile.type === 'COLOR_YELLOW') {
+      title = isEn ? 'Yellow Sensor Tile' : 'Ubin Sensor Kuning';
+      hint = isEn ? 'Triggers If-Color Yellow' : 'Memicu syarat Jika Warna Kuning';
+      accent = '#FDE047';
+    } else if (tile.type === 'SWITCH') {
+      title = tile.isSwitchActive
+        ? isEn
+          ? 'Switch (ON)'
+          : 'Saklar (AKTIF)'
+        : isEn
+        ? 'Pressure Switch'
+        : 'Tombol Saklar';
+      hint = isEn ? 'Use Toggle Switch here' : 'Gunakan balok Tekan Saklar';
+      accent = tile.isSwitchActive ? '#34D399' : '#FBBF24';
+    } else if (tile.type === 'HAZARD') {
+      title = tile.isHazardActive
+        ? isEn
+          ? 'Active Laser Gate'
+          : 'Gerbang Laser Aktif'
+        : isEn
+        ? 'Disabled Laser Gate'
+        : 'Laser Nonaktif';
+      hint = tile.isHazardActive
+        ? isEn
+          ? 'Avoid or disable with Switch'
+          : 'Hindari atau matikan lewat Saklar'
+        : isEn
+        ? 'Safe to cross now'
+        : 'Sudah aman dilewati';
+      accent = tile.isHazardActive ? '#FB7185' : '#94A3B8';
+    } else if (tile.type === 'PORTAL') {
+      title = isEn ? 'Warp Portal' : 'Gerbang Portal';
+      hint = isEn ? 'Teleports to linked portal' : 'Teleportasi ke portal pasangan';
+      accent = '#C084FC';
+    } else if (tile.type === 'CHARGER') {
+      title = tile.isChargerUsed
+        ? isEn
+          ? 'Charger (Used)'
+          : 'Pengisi Daya (Terpakai)'
+        : isEn
+        ? 'Battery Charger ⚡'
+        : 'Pengisi Baterai ⚡';
+      hint = isEn ? 'Restores robot battery' : 'Mengisi ulang baterai robot';
+      accent = '#4ADE80';
+    } else if (tile.surprise && !tile.surprise.triggered && !tile.surprise.hidden) {
+      title = isEn ? 'Mystery Cube (?)' : 'Kotak Misteri (?)';
+      hint = isEn ? 'Step here for bonus event' : 'Injak untuk kejutan bonus';
+      accent = '#FDE047';
+    } else if (isStart) {
+      title = isEn ? 'Start Pad' : 'Titik Awal (Start)';
+      hint =
+        tile.height > 0
+          ? isEn
+            ? `Height +${tile.height}m · Facing ${dirLabelMap[level.startDir]}`
+            : `Tinggi +${tile.height}m · Arah ${dirLabelMap[level.startDir]}`
+          : isEn
+          ? `Facing ${dirLabelMap[level.startDir]}`
+          : `Arah awal ${dirLabelMap[level.startDir]}`;
+      accent = '#22D3EE';
+    }
+
+    return { title, hint, accent };
+  };
 
   return (
     <div className="flex flex-col w-full h-full min-h-[200px] sm:min-h-[340px] gap-1.5">
@@ -4597,6 +4724,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
             followRobot={followRobot}
             isGreetingVoice={isGreetingVoice}
             onTileClick={onTileClick}
+            onTileHover={setHoveredTile3D}
             onWebglUnavailable={() => {
               setWebglSupported(false);
               setPerspectiveMode('ISO');
@@ -4607,6 +4735,41 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           ref={canvasRef}
           className={perspectiveMode === '3D' ? 'hidden' : 'w-full h-full block touch-none'}
         />
+
+        {/* Crisp 3D Hover Tile Inspector Tooltip (never uses backdrop-blur over WebGL) */}
+        {hoveredTile3D && inspectedTile && inspectedTile.type !== 'EMPTY' && (() => {
+          const meta = getTileInspectorMeta(inspectedTile, hoveredTile3D.gx, hoveredTile3D.gy);
+          const cw = containerRef.current?.clientWidth ?? 640;
+          const leftPx = Math.max(10, Math.min(cw - 230, hoveredTile3D.clientX - 105));
+          const topPx = Math.max(58, hoveredTile3D.clientY - 62);
+          return (
+            <div
+              className="hidden sm:block absolute z-20 pointer-events-none rounded-xl bg-slate-900/95 border px-3 py-1.5 shadow-lg max-w-[224px]"
+              style={{
+                left: `${leftPx}px`,
+                top: `${topPx}px`,
+                borderColor: `${meta.accent}99`,
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-50 leading-tight">
+                <span className="flex items-center gap-1.5 truncate">
+                  <span
+                    className="w-2 h-2 rounded-sm shrink-0"
+                    style={{ backgroundColor: meta.accent }}
+                  />
+                  <span className="truncate">{meta.title}</span>
+                </span>
+                <span className="font-mono text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">
+                  ({hoveredTile3D.gx},{hoveredTile3D.gy})
+                  {inspectedTile.height > 0 ? ` +${inspectedTile.height}m` : ''}
+                </span>
+              </div>
+              <div className="text-[10px] text-slate-300 mt-0.5 leading-snug truncate">
+                {meta.hint}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Corner Tactical Radar Minimap (auto-open for large arenas, toggleable anywhere) */}
         <div
@@ -4832,9 +4995,17 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
                 <Volume2 className="w-3 h-3" />
               </button>
               <span className="text-slate-600" aria-hidden="true">·</span>
-              <span className="text-slate-300 font-mono truncate tabular-nums">
-                ({robotState.x},{robotState.y}) {dirLabelMap[robotState.dir].split(' ')[0]}
+              <span className="text-slate-200 font-mono truncate tabular-nums">
+                ({robotState.x},{robotState.y}) {dirLabelMap[robotState.dir]}
               </span>
+              {robotState.height > 0 && (
+                <>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span className="text-amber-300 font-mono shrink-0 tabular-nums">
+                    +{robotState.height}m
+                  </span>
+                </>
+              )}
               <span className="hidden md:inline text-slate-600 shrink-0" aria-hidden="true">·</span>
               <span className="hidden md:inline text-[10px] font-medium text-slate-400 truncate">
                 {getBiomeLabel(currentBiome, uiLanguage)}
@@ -4846,11 +5017,158 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           </div>
         </div>
 
+        {/* Compact Collapsible Arena Tile Legend Popover (docked above bottom-left bar, zero center occlusion) */}
+        {showTileLegend && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute bottom-14 left-2 sm:bottom-16 sm:left-3 z-20 pointer-events-auto w-[min(330px,calc(100%-16px))] rounded-2xl bg-[#07142b]/95 border border-cyan-500/45 p-3 shadow-2xl text-slate-100"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-700/80">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+                <Info className="w-3.5 h-3.5 shrink-0" />
+                <span>{isEn ? 'Arena Tile Guide' : 'Panduan Tampilan Arena'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTileLegend(false)}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                aria-label={isEn ? 'Close guide' : 'Tutup panduan'}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-semibold text-cyan-200">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-cyan-400 shrink-0" />
+                  {isEn ? 'Robot Floor Arrow' : 'Bingkai & Panah Odibot'}
+                </span>
+                <span className="text-slate-400 text-[10px]">
+                  {isEn ? 'Shows tile & facing' : 'Menunjukkan arah maju'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-semibold text-amber-300">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 shrink-0" />
+                  {isEn ? 'Finish Flag (★)' : 'Bendera Target (★)'}
+                </span>
+                <span className="text-slate-400 text-[10px]">
+                  {isEn ? 'Final goal tile' : 'Tujuan akhir misi'}
+                </span>
+              </div>
+              {arenaFeatures.hasElevated && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-orange-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-orange-500 shrink-0" />
+                    {isEn ? 'Raised Step (+1m)' : 'Ubin Naik (Garis Emas)'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Use Jump block' : 'Pakai balok Lompat'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasCrystal && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-sky-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-sky-400 shrink-0" />
+                    {isEn ? 'Energy Crystal' : 'Kristal Energi'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Step & Collect' : 'Maju lalu Ambil'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasCrate && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-amber-200">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-amber-600 shrink-0" />
+                    {isEn ? 'Cargo Crate' : 'Peti Kargo'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Use Push Crate' : 'Pakai Dorong Peti'}
+                  </span>
+                </div>
+              )}
+              {hasSwitchInLevel && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-emerald-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400 shrink-0" />
+                    {isEn ? 'Switch Pad' : 'Tombol Saklar'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Opens laser gates' : 'Buka/tutup rintangan'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasHazard && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-rose-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 shrink-0" />
+                    {isEn ? 'Laser Gate' : 'Gerbang Laser'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Turn off via Switch' : 'Matikan dengan Saklar'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasPortal && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-purple-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-purple-400 shrink-0" />
+                    {isEn ? 'Warp Portal' : 'Gerbang Portal'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Teleports Odibot' : 'Pindah ke portal pasangan'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasCharger && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-lime-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-lime-400 shrink-0" />
+                    {isEn ? 'Battery Charger' : 'Pengisi Baterai'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Refills energy' : 'Isi ulang daya baterai'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasColorSensor && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-sky-200">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-yellow-400 shrink-0" />
+                    {isEn ? 'Blue / Yellow Tile' : 'Ubin Sensor Biru / Kuning'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'For If-Color blocks' : 'Untuk balok Jika Warna'}
+                  </span>
+                </div>
+              )}
+              {arenaFeatures.hasSurprise && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-yellow-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-yellow-300 shrink-0" />
+                    {isEn ? 'Mystery Cube (?)' : 'Kotak Misteri (?)'}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {isEn ? 'Step for bonus' : 'Injak untuk kejutan'}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="mt-2 pt-2 border-t border-slate-800 text-[10px] text-slate-400">
+              {isEn
+                ? 'Tip: Point or tap any tile to inspect its height and role.'
+                : 'Tips: Arahkan kursor atau ketuk ubin mana saja untuk melihat fungsi & tingginya.'}
+            </div>
+          </div>
+        )}
+
         {/* Floating Camera Controls (touch-sized buttons, never colliding on mobile) */}
         <div
           className={`${
             perspectiveMode === '3D'
-              ? 'bg-[#061534]/92 border-cyan-400/55 shadow-[0_0_22px_rgba(34,211,238,0.2)]'
+              ? 'bg-[#061534]/95 border-cyan-400/55 shadow-[0_0_22px_rgba(34,211,238,0.2)]'
               : `${uiTheme === 'neon' ? 'game-panel-neon' : 'game-panel'} backdrop-blur-md border-slate-700/80 shadow-lg`
           } absolute bottom-2 left-2 sm:bottom-3 sm:left-3 flex items-center gap-1 p-1 border rounded-xl text-slate-300 pointer-events-auto max-w-[calc(100%-16px)] overflow-x-auto no-scrollbar`}
         >
@@ -4960,6 +5278,20 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           >
             <MapIcon className="w-3.5 h-3.5" />
             <span className="hidden md:inline">{uiText.minimapLabel}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              sounds.playClick();
+              setShowTileLegend((prev) => !prev);
+            }}
+            title={isEn ? 'Show Arena Tile Legend' : 'Tampilkan Panduan Warna & Simbol Ubin'}
+            className={`min-h-[34px] px-2 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold shrink-0 whitespace-nowrap ${
+              showTileLegend ? 'text-cyan-200 bg-cyan-600/35 border border-cyan-400/50' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            <Info className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{isEn ? 'Legend' : 'Legenda'}</span>
           </button>
 
           <div className="h-4 w-px bg-slate-700 mx-0.5 shrink-0" />

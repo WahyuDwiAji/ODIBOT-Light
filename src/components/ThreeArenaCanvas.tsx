@@ -68,6 +68,7 @@ interface ThreeArenaCanvasProps {
   followRobot: boolean;
   isGreetingVoice: boolean;
   onTileClick?: (x: number, y: number) => void;
+  onTileHover?: (info: { gx: number; gy: number; clientX: number; clientY: number } | null) => void;
   onWebglUnavailable?: () => void;
 }
 
@@ -273,7 +274,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
 
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.1;
+      renderer.toneMappingExposure = 0.98;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -295,7 +296,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       if (!isSoftwareGl) {
         envTex = createSpaceHdriEnvironment(renderer);
         scene.environment = envTex;
-        scene.environmentIntensity = 0.72;
+        scene.environmentIntensity = 0.45;
       }
 
       const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 240);
@@ -315,12 +316,12 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       const computeIdealCamera = (azimuthOffset = 0) => {
         const { level } = propsRef.current;
         const maxSpan = Math.max(level.gridWidth, level.gridHeight, 4);
-        const dist = maxSpan * 1.56 + 3.8;
+        const dist = maxSpan * 1.48 + 3.45;
         const baseAzimuth = -Math.PI * 0.23 + azimuthOffset;
-        const elev = Math.PI * 0.24;
+        const elev = Math.PI * 0.27;
         const px = Math.sin(baseAzimuth) * Math.cos(elev) * dist;
         const pz = Math.cos(baseAzimuth) * Math.cos(elev) * dist;
-        const py = Math.sin(elev) * dist + 0.72;
+        const py = Math.sin(elev) * dist + 0.68;
         return {
           pos: new THREE.Vector3(px, py, pz),
           look: new THREE.Vector3(0, 0.22, 0),
@@ -332,11 +333,11 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       controls.target.copy(initialCam.look);
       controls.update();
 
-      // Calibrated Deep-Space Solar Key + Starlight Fill + Cosmic Rim Lighting
-      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0b1120, isSoftwareGl ? 1.25 : 0.74);
+      // Calibrated Deep-Space Solar Key + Starlight Fill + Cosmic Rim Lighting (crisp, zero glare)
+      const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, isSoftwareGl ? 1.05 : 0.85);
       scene.add(hemiLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff8e6, 1.88);
+      const keyLight = new THREE.DirectionalLight(0xfff9eb, 1.42);
       keyLight.position.set(7, 13, 8);
       if (!isSoftwareGl) {
         keyLight.castShadow = true;
@@ -354,7 +355,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       }
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.05);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
       rimLight.position.set(-9, 6, -10);
       scene.add(rimLight);
 
@@ -364,12 +365,12 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
 
       if (!isSoftwareGl) {
         RectAreaLightUniformsLib.init();
-        const keySoftbox = new THREE.RectAreaLight(0xfffbeb, 2.2, 10, 6);
+        const keySoftbox = new THREE.RectAreaLight(0xfffbeb, 1.05, 10, 6);
         keySoftbox.position.set(8, 9, 9);
         keySoftbox.lookAt(0, 0, 0);
         scene.add(keySoftbox);
 
-        const rimSoftbox = new THREE.RectAreaLight(0x38bdf8, 1.8, 12, 4);
+        const rimSoftbox = new THREE.RectAreaLight(0x38bdf8, 0.88, 12, 4);
         rimSoftbox.position.set(-9, 5, -9);
         rimSoftbox.lookAt(0, 0, 0);
         scene.add(rimSoftbox);
@@ -391,7 +392,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         composer.setPixelRatio(pr);
         composer.setSize(initW, initH);
         const renderPass = new RenderPass(scene, camera);
-        bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.24, 1.06);
+        bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.11, 0.16, 1.3);
         smaaPass = new SMAAPass();
         outputPass = new OutputPass();
         composer.addPass(renderPass);
@@ -443,15 +444,16 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       trackShared(starshipDeckMaps.normalMap);
       trackShared(starshipDeckMaps.roughnessMap);
 
-      const pathTex = trackShared(createPlatformDeckTexture('#293548', '#374963', '#38BDF8', maxAniso, 'DEFAULT'));
-      const elevTex = trackShared(createPlatformDeckTexture('#3D2F4C', '#544169', '#F59E0B', maxAniso, 'ELEVATED'));
-      const goalTex = trackShared(createPlatformDeckTexture('#3F1D2B', '#7F1D1D', '#FACC15', maxAniso, 'GOAL'));
-      const blueTex = trackShared(createPlatformDeckTexture('#0C4A6E', '#0284C7', '#38BDF8', maxAniso, 'SENSOR'));
-      const yellowTex = trackShared(createPlatformDeckTexture('#713F12', '#CA8A04', '#FDE047', maxAniso, 'SENSOR'));
-      const switchOnTex = trackShared(createPlatformDeckTexture('#064E3B', '#059669', '#34D399', maxAniso, 'SWITCH'));
-      const switchOffTex = trackShared(createPlatformDeckTexture('#451A03', '#92400E', '#FBBF24', maxAniso, 'SWITCH'));
-      const portalTex = trackShared(createPlatformDeckTexture('#3B0764', '#6D28D9', '#22D3EE', maxAniso, 'PORTAL'));
-      const chargerTex = trackShared(createPlatformDeckTexture('#1A2E05', '#4D7C0F', '#A3E635', maxAniso, 'CHARGER'));
+      const pathTex = trackShared(createPlatformDeckTexture('#384B66', '#4E6585', '#38BDF8', maxAniso, 'DEFAULT'));
+      const pathAltTex = trackShared(createPlatformDeckTexture('#2F4058', '#415572', '#38BDF8', maxAniso, 'DEFAULT'));
+      const elevTex = trackShared(createPlatformDeckTexture('#6B3F1D', '#8C5324', '#FBBF24', maxAniso, 'ELEVATED'));
+      const goalTex = trackShared(createPlatformDeckTexture('#7F1D1D', '#B91C1C', '#FACC15', maxAniso, 'GOAL'));
+      const blueTex = trackShared(createPlatformDeckTexture('#075985', '#0284C7', '#7DD3FC', maxAniso, 'SENSOR'));
+      const yellowTex = trackShared(createPlatformDeckTexture('#854D0E', '#CA8A04', '#FDE047', maxAniso, 'SENSOR'));
+      const switchOnTex = trackShared(createPlatformDeckTexture('#065F46', '#10B981', '#6EE7B7', maxAniso, 'SWITCH'));
+      const switchOffTex = trackShared(createPlatformDeckTexture('#7C2D12', '#D97706', '#FBBF24', maxAniso, 'SWITCH'));
+      const portalTex = trackShared(createPlatformDeckTexture('#4C1D95', '#7C3AED', '#22D3EE', maxAniso, 'PORTAL'));
+      const chargerTex = trackShared(createPlatformDeckTexture('#14532D', '#15803D', '#A3E635', maxAniso, 'CHARGER'));
       const hazardOnTex = trackShared(createHazardStripeTexture(true, maxAniso));
       const hazardOffTex = trackShared(createHazardStripeTexture(false, maxAniso));
       const softGlowTex = trackShared(createSoftGlowTexture());
@@ -478,14 +480,14 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
 
       // Sub-collar dark frame directly under platform cap + Elevation Tier Accent Band
       const subCollarGeo = trackShared(new THREE.BoxGeometry(0.95, 0.08, 0.95));
-      const tierBandGeo = trackShared(new THREE.BoxGeometry(0.945, 0.036, 0.945));
+      const tierBandGeo = trackShared(new THREE.BoxGeometry(0.96, 0.048, 0.96));
       const tierBandMat = trackShared(
         new THREE.MeshStandardMaterial({
-          color: 0xf59e0b,
+          color: 0xfbbf24,
           emissive: 0xd97706,
-          emissiveIntensity: 0.65,
-          roughness: 0.3,
-          metalness: 0.45,
+          emissiveIntensity: 0.56,
+          roughness: 0.34,
+          metalness: 0.38,
         })
       );
 
@@ -497,107 +499,107 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           normalMap: pillarPbrMaps.normalMap,
           normalScale: new THREE.Vector2(0.28, 0.28),
           roughnessMap: pillarPbrMaps.roughnessMap,
-          roughness: 0.72,
-          metalness: 0.24,
+          roughness: 0.7,
+          metalness: 0.22,
         })
       );
       const rimSlateMat = trackShared(
         new THREE.MeshPhysicalMaterial({
-          color: 0x334155,
-          roughness: 0.36,
-          metalness: 0.56,
-          anisotropy: 0.65,
-          clearcoat: 0.28,
-          clearcoatRoughness: 0.16,
+          color: 0x475569,
+          roughness: 0.42,
+          metalness: 0.48,
+          anisotropy: 0.55,
+          clearcoat: 0.2,
+          clearcoatRoughness: 0.22,
           normalMap: brushedMetalMaps.normalMap,
           normalScale: new THREE.Vector2(0.16, 0.16),
           roughnessMap: brushedMetalMaps.roughnessMap,
-          envMapIntensity: 1.05,
+          envMapIntensity: 0.92,
         })
       );
       const darkAnodizedMat = trackShared(
         new THREE.MeshPhysicalMaterial({
           color: 0x0f172a,
-          roughness: 0.4,
-          metalness: 0.72,
-          anisotropy: 0.65,
-          clearcoat: 0.22,
-          clearcoatRoughness: 0.2,
+          roughness: 0.48,
+          metalness: 0.68,
+          anisotropy: 0.55,
+          clearcoat: 0.14,
+          clearcoatRoughness: 0.26,
           normalMap: brushedMetalMaps.normalMap,
           normalScale: new THREE.Vector2(0.14, 0.14),
-          envMapIntensity: 0.95,
+          envMapIntensity: 0.62,
         })
       );
       const cyanSlitMat = trackShared(
         new THREE.MeshStandardMaterial({
           color: 0x22d3ee,
           emissive: 0x22d3ee,
-          emissiveIntensity: 1.55,
-          roughness: 0.2,
+          emissiveIntensity: 0.72,
+          roughness: 0.26,
         })
       );
       const crystalMat = trackShared(
         new THREE.MeshPhysicalMaterial({
           color: 0x38bdf8,
           emissive: 0x0284c7,
-          emissiveIntensity: isSoftwareGl ? 0.95 : 0.78,
-          roughness: 0.05,
+          emissiveIntensity: isSoftwareGl ? 0.58 : 0.45,
+          roughness: 0.08,
           metalness: 0.08,
-          ior: 1.85,
-          transmission: isSoftwareGl ? 0 : 0.72,
+          ior: 1.8,
+          transmission: isSoftwareGl ? 0 : 0.68,
           thickness: 0.75,
           attenuationColor: new THREE.Color(0x0284c7),
           attenuationDistance: 0.9,
-          iridescence: 0.45,
+          iridescence: 0.35,
           iridescenceIOR: 1.45,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.04,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.08,
           transparent: isSoftwareGl,
           opacity: isSoftwareGl ? 0.86 : 1.0,
-          envMapIntensity: 1.65,
+          envMapIntensity: 1.0,
         })
       );
       const crystalInnerMat = trackShared(
         new THREE.MeshStandardMaterial({
           color: 0xe0f2fe,
           emissive: 0x7dd3fc,
-          emissiveIntensity: 1.75,
+          emissiveIntensity: 0.85,
         })
       );
       const chestGoldMat = trackShared(
         new THREE.MeshPhysicalMaterial({
           color: 0xfbbf24,
           emissive: 0x92400e,
-          emissiveIntensity: 0.16,
-          roughness: 0.26,
-          metalness: 0.64,
-          anisotropy: 0.68,
-          clearcoat: 0.35,
-          clearcoatRoughness: 0.14,
+          emissiveIntensity: 0.12,
+          roughness: 0.34,
+          metalness: 0.58,
+          anisotropy: 0.55,
+          clearcoat: 0.2,
+          clearcoatRoughness: 0.22,
           normalMap: brushedMetalMaps.normalMap,
           normalScale: new THREE.Vector2(0.14, 0.14),
           roughnessMap: brushedMetalMaps.roughnessMap,
-          envMapIntensity: 1.0,
+          envMapIntensity: 0.68,
         })
       );
       const chestTrimMat = trackShared(
         new THREE.MeshStandardMaterial({
           color: 0xfef08a,
-          roughness: 0.3,
-          metalness: 0.52,
+          roughness: 0.34,
+          metalness: 0.48,
           normalMap: brushedMetalMaps.normalMap,
           normalScale: new THREE.Vector2(0.12, 0.12),
         })
       );
       const silverClaspMat = trackShared(
         new THREE.MeshPhysicalMaterial({
-          color: 0xe2e8f0,
-          roughness: 0.22,
-          metalness: 0.86,
-          anisotropy: 0.72,
+          color: 0xcbd5e1,
+          roughness: 0.3,
+          metalness: 0.8,
+          anisotropy: 0.6,
           normalMap: brushedMetalMaps.normalMap,
           normalScale: new THREE.Vector2(0.14, 0.14),
-          envMapIntensity: 1.05,
+          envMapIntensity: 0.7,
         })
       );
 
@@ -619,51 +621,51 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       const propShadowGeo = trackShared(new THREE.PlaneGeometry(0.76, 0.76));
       propShadowGeo.rotateX(-Math.PI / 2);
 
-      const deckMatForTile = (t: TileData) => {
-        let map = pathTex;
+      const deckMatForTile = (t: TileData, isAlt: boolean) => {
+        let map = isAlt ? pathAltTex : pathTex;
         let emissiveHex = 0x38bdf8;
-        let emissiveInt = 0.09;
+        let emissiveInt = 0.05;
         if (t.type === 'GOAL') {
           map = goalTex;
-          emissiveHex = 0xef4444;
-          emissiveInt = 0.22;
+          emissiveHex = 0xf59e0b;
+          emissiveInt = 0.15;
         } else if (t.type === 'COLOR_BLUE') {
           map = blueTex;
           emissiveHex = 0x0ea5e9;
-          emissiveInt = 0.18;
+          emissiveInt = 0.12;
         } else if (t.type === 'COLOR_YELLOW') {
           map = yellowTex;
           emissiveHex = 0xeab308;
-          emissiveInt = 0.18;
+          emissiveInt = 0.12;
         } else if (t.type === 'SWITCH') {
           map = t.isSwitchActive ? switchOnTex : switchOffTex;
           emissiveHex = t.isSwitchActive ? 0x10b981 : 0xf59e0b;
-          emissiveInt = 0.18;
+          emissiveInt = 0.13;
         } else if (t.type === 'PORTAL') {
           map = portalTex;
           emissiveHex = t.portalPairId === 2 ? 0xf59e0b : 0x22d3ee;
-          emissiveInt = 0.18;
+          emissiveInt = 0.13;
         } else if (t.type === 'CHARGER') {
           map = chargerTex;
           emissiveHex = t.isChargerUsed ? 0x334155 : 0x84cc16;
-          emissiveInt = t.isChargerUsed ? 0.04 : 0.18;
+          emissiveInt = t.isChargerUsed ? 0.03 : 0.13;
         } else if (t.type === 'HAZARD') {
           map = t.isHazardActive ? hazardOnTex : hazardOffTex;
           emissiveHex = t.isHazardActive ? 0xe11d48 : 0x1e293b;
-          emissiveInt = t.isHazardActive ? 0.24 : 0.04;
+          emissiveInt = t.isHazardActive ? 0.16 : 0.03;
         } else if (t.height > 0 || t.type === 'ELEVATED') {
           map = elevTex;
           emissiveHex = 0xf59e0b;
-          emissiveInt = 0.15;
+          emissiveInt = 0.11;
         }
         return new THREE.MeshStandardMaterial({
           map,
           normalMap: platformPbrMaps.normalMap,
-          normalScale: new THREE.Vector2(0.36, 0.36),
+          normalScale: new THREE.Vector2(0.32, 0.32),
           roughnessMap: platformPbrMaps.roughnessMap,
-          roughness: 0.48,
-          metalness: 0.24,
-          envMapIntensity: 1.08,
+          roughness: 0.62,
+          metalness: 0.14,
+          envMapIntensity: 0.54,
           emissive: emissiveHex,
           emissiveMap: map,
           emissiveIntensity: emissiveInt,
@@ -674,12 +676,12 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       };
 
       const deckMats: Record<string, THREE.MeshStandardMaterial> = {};
-      const getCachedDeckMat = (t: TileData) => {
-        const key = `${t.type}_${t.height > 0 ? 1 : 0}_${Boolean(t.isSwitchActive)}_${Boolean(
-          t.isHazardActive
-        )}_${Boolean(t.isChargerUsed)}`;
+      const getCachedDeckMat = (t: TileData, isAlt: boolean) => {
+        const key = `${t.type}_${t.height > 0 ? 1 : 0}_${isAlt ? 1 : 0}_${Boolean(
+          t.isSwitchActive
+        )}_${Boolean(t.isHazardActive)}_${Boolean(t.isChargerUsed)}`;
         if (!deckMats[key]) {
-          deckMats[key] = trackShared(deckMatForTile(t));
+          deckMats[key] = trackShared(deckMatForTile(t, isAlt));
         }
         return deckMats[key];
       };
@@ -723,6 +725,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       const animatedGhostBeacons: THREE.Mesh[] = [];
       const animatedTimeUniforms: { value: number }[] = [];
       let starshipAccentMatRef: THREE.MeshStandardMaterial | null = null;
+      let starshipUpdateCutawayRef:
+        | ((camPos: THREE.Vector3, dt: number, instant?: boolean) => void)
+        | null = null;
       let flagMeshRef: THREE.Mesh | null = null;
       let errorHaloRef: THREE.Mesh | null = null;
       const clickableMeshes: THREE.Mesh[] = [];
@@ -739,6 +744,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         animatedLaserBeams.length = 0;
         animatedTimeUniforms.length = 0;
         starshipAccentMatRef = null;
+        starshipUpdateCutawayRef = null;
         clickableMeshes.length = 0;
         flagMeshRef = null;
         errorHaloRef = null;
@@ -795,8 +801,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
             capMesh.receiveShadow = true;
             tileGroup.add(capMesh);
 
-            // Clickable top deck with glowing PBR rim texture sitting cleanly above capMesh top (topY + 0.025)
-            const deck = new THREE.Mesh(deckGeo, getCachedDeckMat(t));
+            // Clickable top deck with high-clarity checkerboard contrast sitting cleanly above capMesh top (topY + 0.025)
+            const isAltTile = (gx + gy) % 2 === 1;
+            const deck = new THREE.Mesh(deckGeo, getCachedDeckMat(t, isAltTile));
             deck.position.y = topY + 0.025;
             deck.receiveShadow = true;
             deck.userData = { gx, gy };
@@ -826,7 +833,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const ringMat = new THREE.MeshStandardMaterial({
                 color: 0x22d3ee,
                 emissive: 0x22d3ee,
-                emissiveIntensity: 1.15,
+                emissiveIntensity: 0.62,
               });
               const bracketGeo = new THREE.BoxGeometry(0.08, 0.05, 0.08);
               const arrowShape = new THREE.Shape();
@@ -841,9 +848,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               });
               arrowGeo.rotateX(Math.PI / 2);
               const arrowMat = new THREE.MeshStandardMaterial({
-                color: 0xe0f2fe,
+                color: 0xbfe7ff,
                 emissive: 0x38bdf8,
-                emissiveIntensity: 1.35,
+                emissiveIntensity: 0.65,
               });
               boardDisposables.push(
                 padGeo,
@@ -896,12 +903,12 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const bullMat = new THREE.MeshStandardMaterial({
                 color: 0xf97316,
                 emissive: 0xf97316,
-                emissiveIntensity: 1.45,
+                emissiveIntensity: 0.76,
               });
               const bullCoreMat = new THREE.MeshStandardMaterial({
                 color: 0xef4444,
                 emissive: 0xef4444,
-                emissiveIntensity: 1.5,
+                emissiveIntensity: 0.78,
               });
               const poleGeo = new THREE.CylinderGeometry(0.025, 0.032, 0.88, 14);
               const finialGeo = new THREE.SphereGeometry(0.055, 16, 14);
@@ -910,8 +917,8 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const flagMat = new THREE.MeshStandardMaterial({
                 color: 0xef4444,
                 emissive: 0xb91c1c,
-                emissiveIntensity: 0.35,
-                roughness: 0.42,
+                emissiveIntensity: 0.24,
+                roughness: 0.45,
                 side: THREE.DoubleSide,
               });
               boardDisposables.push(
@@ -958,7 +965,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               flagMeshRef = flag;
 
               if (accentPointLightCount < 3) {
-                const goalLight = new THREE.PointLight(0xf97316, 1.25, 3.4, 2);
+                const goalLight = new THREE.PointLight(0xf97316, 0.52, 3.0, 2);
                 goalLight.position.set(0, topY + 0.55, 0);
                 tileGroup.add(goalLight);
                 accentPointLightCount++;
@@ -972,9 +979,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
                   ? new THREE.OctahedronGeometry(0.11, 0)
                   : new THREE.ConeGeometry(0.11, 0.14, 3);
               const markerMat = new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                emissive: 0xe2e8f0,
-                emissiveIntensity: 0.7,
+                color: 0xe2e8f0,
+                emissive: 0xcbd5e1,
+                emissiveIntensity: 0.32,
               });
               boardDisposables.push(markerGeo, markerMat);
               const mk = new THREE.Mesh(markerGeo, markerMat);
@@ -990,9 +997,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const swMat = new THREE.MeshStandardMaterial({
                 color: t.isSwitchActive ? 0x34d399 : 0xfbbf24,
                 emissive: t.isSwitchActive ? 0x10b981 : 0xf59e0b,
-                emissiveIntensity: 0.85,
-                roughness: 0.25,
-                metalness: 0.3,
+                emissiveIntensity: 0.55,
+                roughness: 0.3,
+                metalness: 0.25,
               });
               boardDisposables.push(housingGeo, swGeo, swRimGeo, swMat);
               const housing = new THREE.Mesh(housingGeo, darkAnodizedMat);
@@ -1056,9 +1063,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const emitterMat = new THREE.MeshStandardMaterial({
                 color: t.isHazardActive ? 0xf43f5e : 0x475569,
                 emissive: t.isHazardActive ? 0xe11d48 : 0x0f172a,
-                emissiveIntensity: t.isHazardActive ? 1.7 : 0.1,
-                roughness: 0.24,
-                metalness: 0.4,
+                emissiveIntensity: t.isHazardActive ? 0.85 : 0.08,
+                roughness: 0.28,
+                metalness: 0.35,
               });
               const capGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.05, 14);
               boardDisposables.push(postBaseGeo, postGeo, postMat, emitterMat, capGeo);
@@ -1081,13 +1088,13 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               if (t.isHazardActive) {
                 const beamCoreGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.74, 10);
                 const beamCoreMat = new THREE.MeshBasicMaterial({
-                  color: 0xffe4e6,
+                  color: 0xfecdd3,
                 });
                 const beamHaloGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.74, 12);
                 const beamHaloMat = new THREE.MeshBasicMaterial({
                   color: 0xf43f5e,
                   transparent: true,
-                  opacity: 0.44,
+                  opacity: 0.28,
                   depthWrite: false,
                   blending: THREE.AdditiveBlending,
                 });
@@ -1122,25 +1129,25 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const pRingMat = new THREE.MeshStandardMaterial({
                 color: portalCol,
                 emissive: portalCol,
-                emissiveIntensity: 1.35,
+                emissiveIntensity: 0.75,
               });
               const pInnerMat = new THREE.MeshStandardMaterial({
                 color: portalAltCol,
                 emissive: portalAltCol,
-                emissiveIntensity: 1.2,
+                emissiveIntensity: 0.68,
               });
               const pDiscMat = new THREE.MeshBasicMaterial({
                 color: portalCol,
                 transparent: true,
-                opacity: 0.22,
+                opacity: 0.16,
                 side: THREE.DoubleSide,
                 depthWrite: false,
-                blending: THREE.AdditiveBlending,
+                blending: THREE.NormalBlending,
               });
               const pFloorMat = new THREE.MeshBasicMaterial({
                 color: portalCol,
                 transparent: true,
-                opacity: 0.55,
+                opacity: 0.44,
                 side: THREE.DoubleSide,
                 depthWrite: false,
               });
@@ -1173,7 +1180,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               tileGroup.add(pDisc);
 
               if (accentPointLightCount < 3) {
-                const portalLight = new THREE.PointLight(portalCol, 1.0, 2.8, 2);
+                const portalLight = new THREE.PointLight(portalCol, 0.42, 2.4, 2);
                 portalLight.position.set(0, topY + 0.45, 0);
                 tileGroup.add(portalLight);
                 accentPointLightCount++;
@@ -1188,7 +1195,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               const chMat = new THREE.MeshStandardMaterial({
                 color: 0xa3e635,
                 emissive: 0x84cc16,
-                emissiveIntensity: 1.55,
+                emissiveIntensity: 0.72,
               });
               boardDisposables.push(chGeo, chMat);
               const ch = new THREE.Mesh(chGeo, chMat);
@@ -1257,9 +1264,9 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
                 map: softGlowTex,
                 color: 0x38bdf8,
                 transparent: true,
-                opacity: 0.78,
+                opacity: 0.32,
                 depthWrite: false,
-                blending: THREE.AdditiveBlending,
+                blending: THREE.NormalBlending,
               });
               const cShadowMat = new THREE.MeshBasicMaterial({
                 map: contactShadowTex,
@@ -1365,6 +1372,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           boardDisposables.push(...starship.disposables);
           animatedTimeUniforms.push(starship.timeUniform);
           starshipAccentMatRef = starship.accentMat;
+          starshipUpdateCutawayRef = starship.updateCameraCutaway;
           env.setArenaRadius(starship.boardRadius);
         }
       };
@@ -1607,13 +1615,58 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         }
       };
 
-      // Odibot 3D Model Holder + Local Dynamic Light
+      // Odibot 3D Model Holder + Tactical Tile Frame & Forward Facing Arrow + Gentle Accent Light
       let robotHandles: Odibot3DHandles | null = null;
       const robotAnchor = new THREE.Group();
       scene.add(robotAnchor);
-      const robotPointLight = new THREE.PointLight(0x38bdf8, 1.35, 3.2, 2);
+      const robotPointLight = new THREE.PointLight(0x38bdf8, 0.36, 2.2, 2);
       robotPointLight.position.set(0, 0.38, 0);
       robotAnchor.add(robotPointLight);
+
+      const robotTileFrameGeo = trackShared(new THREE.RingGeometry(0.4, 0.445, 4));
+      robotTileFrameGeo.rotateX(-Math.PI / 2);
+      robotTileFrameGeo.rotateY(Math.PI / 4);
+      const robotTileFrameMat = trackShared(
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        })
+      );
+      const robotTileFrame = new THREE.Mesh(robotTileFrameGeo, robotTileFrameMat);
+      robotTileFrame.position.y = -0.006;
+      robotTileFrame.renderOrder = 4;
+      robotAnchor.add(robotTileFrame);
+
+      const robotDirShape = new THREE.Shape();
+      robotDirShape.moveTo(0, 0.14);
+      robotDirShape.lineTo(0.115, -0.06);
+      robotDirShape.lineTo(0, -0.015);
+      robotDirShape.lineTo(-0.115, -0.06);
+      robotDirShape.closePath();
+      const robotDirArrowGeo = trackShared(new THREE.ShapeGeometry(robotDirShape));
+      robotDirArrowGeo.rotateX(Math.PI / 2);
+      const robotDirArrowMat = trackShared(
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3,
+        })
+      );
+      const robotDirArrow = new THREE.Mesh(robotDirArrowGeo, robotDirArrowMat);
+      robotDirArrow.position.set(0, -0.004, 0.37);
+      robotDirArrow.renderOrder = 5;
+      robotAnchor.add(robotDirArrow);
 
       const rebuildRobot = () => {
         if (robotHandles) {
@@ -1624,6 +1677,8 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           ROBOT_SKINS.find((s) => s.id === propsRef.current.skinId) || ROBOT_SKINS[0];
         robotHandles = buildOdibot3D(skin, propsRef.current.equippedItems);
         robotPointLight.color.set(skin.visorColor);
+        robotTileFrameMat.color.set(skin.visorColor);
+        robotDirArrowMat.color.set(skin.visorColor);
         robotAnchor.add(robotHandles.root);
       };
 
@@ -1688,6 +1743,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         });
         env.update(0, 0);
         controls.update();
+        starshipUpdateCutawayRef?.(camera.position, 0, true);
         renderScene();
       };
 
@@ -1766,11 +1822,24 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
             hoverRing.position.set(_tmpVec.x, _tmpVec.y + 0.055, _tmpVec.z);
             hoverRing.visible = true;
             renderer.domElement.style.cursor = 'pointer';
+            const rect = container.getBoundingClientRect();
+            propsRef.current.onTileHover?.({
+              gx,
+              gy,
+              clientX: ev.clientX - rect.left,
+              clientY: ev.clientY - rect.top,
+            });
             return;
           }
         }
         hoverRing.visible = false;
         renderer.domElement.style.cursor = 'grab';
+        propsRef.current.onTileHover?.(null);
+      };
+
+      const onPointerLeave = () => {
+        hoverRing.visible = false;
+        propsRef.current.onTileHover?.(null);
       };
 
       const onPointerUp = (ev: PointerEvent) => {
@@ -1779,9 +1848,18 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         updatePointer(ev);
         raycaster.setFromCamera(pointerNDC, camera);
         const hits = raycaster.intersectObjects(clickableMeshes, false);
-        if (hits.length > 0 && propsRef.current.onTileClick) {
+        if (hits.length > 0) {
           const { gx, gy } = hits[0].object.userData as { gx: number; gy: number };
-          propsRef.current.onTileClick(gx, gy);
+          const rect = container.getBoundingClientRect();
+          propsRef.current.onTileHover?.({
+            gx,
+            gy,
+            clientX: ev.clientX - rect.left,
+            clientY: ev.clientY - rect.top,
+          });
+          propsRef.current.onTileClick?.(gx, gy);
+        } else {
+          propsRef.current.onTileHover?.(null);
         }
       };
 
@@ -1792,6 +1870,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
 
       renderer.domElement.addEventListener('pointerdown', onPointerDown);
       renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerleave', onPointerLeave);
       renderer.domElement.addEventListener('pointerup', onPointerUp);
       renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
@@ -2016,7 +2095,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               : 1;
 
           robotPointLight.intensity =
-            1.25 + ra.jumpArc * 0.6 + ra.actionPulse * 0.85 + (cur.victoryActive ? 0.35 : 0);
+            0.34 + ra.jumpArc * 0.2 + ra.actionPulse * 0.28 + (cur.victoryActive ? 0.14 : 0);
 
           let visorMood: VisorMood = 'idle';
           if (cur.victoryActive || cur.isGreetingVoice) visorMood = 'celebrating';
@@ -2129,6 +2208,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           }
 
           controls.update();
+          starshipUpdateCutawayRef?.(camera.position, dt, false);
           renderScene();
         }
 
@@ -2146,6 +2226,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         window.removeEventListener('resize', handleResize);
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
         renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
         controls.dispose();

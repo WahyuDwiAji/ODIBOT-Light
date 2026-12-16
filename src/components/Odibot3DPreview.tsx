@@ -78,7 +78,7 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 0.94;
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
@@ -100,7 +100,7 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
     if (!isSoftwareGl) {
       envTex = createSpaceHdriEnvironment(renderer);
       scene.environment = envTex;
-      scene.environmentIntensity = 0.75;
+      scene.environmentIntensity = 0.52;
     }
 
     const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.1, 40);
@@ -124,10 +124,10 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
     controls.addEventListener('start', onControlStart);
 
     // 3-Point Studio Lighting (Warm Key + Cool Hemi + Cyan Rim + Opposite Violet Fill)
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, isSoftwareGl ? 1.35 : 0.85);
+    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, isSoftwareGl ? 1.05 : 0.68);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.65);
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.32);
     keyLight.position.set(3.2, 5.5, 4.2);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
@@ -138,22 +138,22 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
     rimLight.position.set(-4.0, 2.6, -3.5);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xa855f7, 0.45);
+    const fillLight = new THREE.DirectionalLight(0xa855f7, 0.36);
     fillLight.position.set(3.8, 1.6, -3.2);
     scene.add(fillLight);
 
     if (!isSoftwareGl) {
       RectAreaLightUniformsLib.init();
-      const keySoftbox = new THREE.RectAreaLight(0xfffbeb, 2.0, 4.5, 3.2);
+      const keySoftbox = new THREE.RectAreaLight(0xfffbeb, 1.2, 4.5, 3.2);
       keySoftbox.position.set(3.4, 3.2, 3.8);
       keySoftbox.lookAt(0, 0.7, 0);
       scene.add(keySoftbox);
 
-      const rimSoftbox = new THREE.RectAreaLight(0x38bdf8, 1.6, 5.0, 2.2);
+      const rimSoftbox = new THREE.RectAreaLight(0x38bdf8, 1.0, 5.0, 2.2);
       rimSoftbox.position.set(-3.8, 2.0, -3.2);
       rimSoftbox.lookAt(0, 0.7, 0);
       scene.add(rimSoftbox);
@@ -196,8 +196,8 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
     const pedRimMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#22D3EE'),
       emissive: new THREE.Color('#22D3EE'),
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
+      emissiveIntensity: 0.75,
+      roughness: 0.25,
     });
     const pedRim = new THREE.Mesh(pedRimGeo, pedRimMat);
     pedRim.rotation.x = Math.PI / 2;
@@ -210,9 +210,9 @@ export const Odibot3DPreview: React.FC<Odibot3DPreviewProps> = ({
       map: stageGlowTex,
       color: new THREE.Color('#22D3EE'),
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.18,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     });
     const pedGlow = new THREE.Mesh(pedGlowGeo, pedGlowMat);
     pedGlow.position.y = -0.001;

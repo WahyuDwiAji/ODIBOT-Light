@@ -59,19 +59,19 @@ export function createSpaceHdriEnvironment(renderer: THREE.WebGLRenderer): THREE
     disposables.push(geo, mat);
   };
 
-  // 2. High-HDR Solar Key Softbox aligned with main keyLight (7, 13, 8)
-  addHdrPanel(6.5, 6.5, [7, 13, 8], 5.4, 4.7, 3.7);
-  // Crisp secondary solar specular strip for curved visor & bevel highlights
-  addHdrPanel(10.0, 2.2, [9, 6, 4], 2.6, 2.4, 2.1);
+  // 2. Balanced Solar Key Softbox aligned with main keyLight (7, 13, 8)
+  addHdrPanel(6.5, 6.5, [7, 13, 8], 2.35, 2.1, 1.75);
+  // Soft secondary solar specular strip for curved visor & bevel highlights
+  addHdrPanel(10.0, 2.2, [9, 6, 4], 1.25, 1.18, 1.05);
 
   // 3. Cool Cyan Orbital Rim Softbox (-9, 6, -10)
-  addHdrPanel(9.0, 4.0, [-9, 6, -10], 0.85, 2.9, 4.6);
+  addHdrPanel(9.0, 4.0, [-9, 6, -10], 0.55, 1.45, 2.15);
 
   // 4. Soft Indigo/Sky Fill Panel (-6, 5, 8)
-  addHdrPanel(8.0, 4.5, [-6, 5, 8], 0.75, 1.15, 2.2);
+  addHdrPanel(8.0, 4.5, [-6, 5, 8], 0.55, 0.85, 1.55);
 
   // 5. Subtle Lower Orbital Bounce Strip
-  addHdrPanel(12.0, 12.0, [0, -10, 0], 0.25, 0.45, 0.85);
+  addHdrPanel(12.0, 12.0, [0, -10, 0], 0.2, 0.36, 0.65);
 
   const envRT = pmremGenerator.fromScene(envScene, 0.035);
   disposables.forEach((d) => d.dispose());

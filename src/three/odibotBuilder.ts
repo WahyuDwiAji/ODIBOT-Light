@@ -66,16 +66,23 @@ export function buildOdibot3D(
     return item;
   };
 
-  // Materials calibrated for distinct per-skin character shell colors + glossy clearcoat finish
+  // Materials calibrated for distinct per-skin character shell colors + comfortable satin-ceramic finish (anti-glare)
   const isAeroDefault = skin.shape === 'AERO_POD';
   const shellMainColor = new THREE.Color(skin.shellLightColor);
   const shellSecondaryColor = new THREE.Color(skin.primaryColor);
-  const skinBodyTint = isAeroDefault
-    ? shellMainColor.clone()
+  const softPearlBase = new THREE.Color('#CBD5E1');
+  const rawBodyTint = isAeroDefault
+    ? shellMainColor.clone().lerp(softPearlBase, 0.28)
     : shellMainColor.clone().lerp(shellSecondaryColor, 0.72);
-  const skinHeadTint = isAeroDefault
-    ? shellMainColor.clone()
+  const rawHeadTint = isAeroDefault
+    ? shellMainColor.clone().lerp(softPearlBase, 0.24)
     : shellMainColor.clone().lerp(shellSecondaryColor, 0.56);
+  const clampBright = (c: THREE.Color) => {
+    const lum = c.r * 0.299 + c.g * 0.587 + c.b * 0.114;
+    return lum > 0.78 ? c.clone().lerp(softPearlBase, 0.22) : c;
+  };
+  const skinBodyTint = clampBright(rawBodyTint);
+  const skinHeadTint = clampBright(rawHeadTint);
   const accentCol = new THREE.Color(skin.accentColor);
   const visorCol = new THREE.Color(skin.visorColor);
   const darkTechCol = new THREE.Color('#0F172A');
@@ -87,63 +94,63 @@ export function buildOdibot3D(
   const pearlMat = track(
     new THREE.MeshPhysicalMaterial({
       color: skinHeadTint,
-      roughness: 0.18,
-      metalness: 0.08,
-      ior: 1.52,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.1,
-      iridescence: skin.shape === 'GALAXY_BUNNY' ? 0.25 : 0.0,
-      envMapIntensity: 0.92,
+      roughness: 0.44,
+      metalness: 0.06,
+      ior: 1.48,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.3,
+      iridescence: skin.shape === 'GALAXY_BUNNY' ? 0.18 : 0.0,
+      envMapIntensity: 0.44,
     })
   );
 
   const bodyShellMat = track(
     new THREE.MeshPhysicalMaterial({
       color: skinBodyTint,
-      roughness: 0.2,
-      metalness: skin.shape === 'QUANTUM_PRIME' ? 0.38 : 0.1,
-      ior: 1.52,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.1,
-      iridescence: skin.shape === 'QUANTUM_PRIME' || skin.shape === 'HOLODRONE_JET' ? 0.22 : 0.0,
-      envMapIntensity: 0.92,
+      roughness: 0.46,
+      metalness: skin.shape === 'QUANTUM_PRIME' ? 0.32 : 0.08,
+      ior: 1.48,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.3,
+      iridescence: skin.shape === 'QUANTUM_PRIME' || skin.shape === 'HOLODRONE_JET' ? 0.16 : 0.0,
+      envMapIntensity: 0.44,
     })
   );
 
   const trimMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(skin.secondaryColor),
-      roughness: 0.28,
-      metalness: 0.82,
-      anisotropy: 0.78,
+      roughness: 0.36,
+      metalness: 0.76,
+      anisotropy: 0.65,
       normalMap: brushedMaps.normalMap,
       normalScale: new THREE.Vector2(0.18, 0.18),
       roughnessMap: brushedMaps.roughnessMap,
-      envMapIntensity: 1.15,
+      envMapIntensity: 0.68,
     })
   );
 
   const subShellMat = track(
     new THREE.MeshPhysicalMaterial({
       color: shellSecondaryColor,
-      roughness: 0.22,
-      metalness: 0.18,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.9,
+      roughness: 0.42,
+      metalness: 0.16,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.48,
     })
   );
 
   const darkJointMat = track(
     new THREE.MeshPhysicalMaterial({
       color: darkTechCol,
-      roughness: 0.36,
-      metalness: 0.84,
-      anisotropy: 0.7,
+      roughness: 0.42,
+      metalness: 0.78,
+      anisotropy: 0.6,
       normalMap: brushedMaps.normalMap,
       normalScale: new THREE.Vector2(0.16, 0.16),
       roughnessMap: brushedMaps.roughnessMap,
-      envMapIntensity: 1.05,
+      envMapIntensity: 0.62,
     })
   );
 
@@ -151,8 +158,8 @@ export function buildOdibot3D(
     new THREE.MeshStandardMaterial({
       color: accentCol,
       emissive: accentCol,
-      emissiveIntensity: 1.75,
-      roughness: 0.16,
+      emissiveIntensity: 0.62,
+      roughness: 0.26,
       metalness: 0.1,
     })
   );
@@ -161,8 +168,8 @@ export function buildOdibot3D(
     new THREE.MeshStandardMaterial({
       color: visorCol,
       emissive: visorCol,
-      emissiveIntensity: 1.85,
-      roughness: 0.16,
+      emissiveIntensity: 0.68,
+      roughness: 0.26,
       metalness: 0.1,
     })
   );
@@ -171,9 +178,9 @@ export function buildOdibot3D(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color('#F472B6'),
       emissive: new THREE.Color('#DB2777'),
-      emissiveIntensity: 0.45,
-      roughness: 0.25,
-      metalness: 0.12,
+      emissiveIntensity: 0.22,
+      roughness: 0.35,
+      metalness: 0.1,
     })
   );
 
@@ -181,17 +188,17 @@ export function buildOdibot3D(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#FACC15'),
       emissive: new THREE.Color('#B45309'),
-      emissiveIntensity: 0.2,
-      roughness: 0.18,
-      metalness: 0.92,
-      anisotropy: 0.82,
+      emissiveIntensity: 0.12,
+      roughness: 0.28,
+      metalness: 0.88,
+      anisotropy: 0.7,
       normalMap: brushedMaps.normalMap,
       normalScale: new THREE.Vector2(0.15, 0.15),
-      envMapIntensity: 1.25,
+      envMapIntensity: 0.72,
     })
   );
 
-  // 0. Ground Contact Shadow + Hover Aura Disc
+  // 0. Ground Contact Shadow + Soft Hover Aura Disc (non-blinding)
   const contactShadowTex = track(createContactShadowTexture());
   const contactGeo = track(new THREE.PlaneGeometry(0.86, 0.86));
   const contactMat = track(
@@ -209,15 +216,15 @@ export function buildOdibot3D(
   root.add(contactShadow);
 
   const glowTex = track(createSoftGlowTexture());
-  const auraGeo = track(new THREE.PlaneGeometry(0.96, 0.96));
+  const auraGeo = track(new THREE.PlaneGeometry(0.92, 0.92));
   const auraMat = track(
     new THREE.MeshBasicMaterial({
       map: glowTex,
       color: visorCol,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.22,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     })
   );
   const groundGlow = new THREE.Mesh(auraGeo, auraMat);
@@ -236,11 +243,11 @@ export function buildOdibot3D(
       new THREE.MeshStandardMaterial({
         color: visorCol,
         emissive: visorCol,
-        emissiveIntensity: 1.35 - i * 0.15,
-        roughness: 0.18,
+        emissiveIntensity: 0.54 - i * 0.08,
+        roughness: 0.26,
         metalness: 0.1,
         transparent: true,
-        opacity: 0.92 - i * 0.12,
+        opacity: 0.78 - i * 0.1,
       })
     );
     const rMesh = new THREE.Mesh(rGeo, rMat);
@@ -310,8 +317,8 @@ export function buildOdibot3D(
           float fresnel = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.45);
           float axial = smoothstep(0.0, 0.88, vUv.y);
           float pulse = 0.86 + 0.14 * sin(uTime * 20.0 - vUv.y * 12.0);
-          float alpha = fresnel * axial * (0.42 + uBoost * 0.42) * pulse;
-          vec3 col = mix(uColor, vec3(0.95, 0.99, 1.0), axial * 0.55) * (1.35 + uBoost * 0.55);
+          float alpha = fresnel * axial * (0.28 + uBoost * 0.24) * pulse;
+          vec3 col = mix(uColor, vec3(0.85, 0.94, 1.0), axial * 0.36) * (0.85 + uBoost * 0.3);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -463,10 +470,11 @@ export function buildOdibot3D(
     new THREE.MeshPhysicalMaterial({
       map: visorShellTex,
       alphaTest: 0.45,
-      roughness: 0.08,
-      metalness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      roughness: 0.24,
+      metalness: 0.12,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 0.46,
     })
   );
   const visorBack = new THREE.Mesh(visorGeo, visorShellMat);
@@ -500,9 +508,10 @@ export function buildOdibot3D(
   const faceMat = track(
     new THREE.MeshBasicMaterial({
       map: visorTexture,
+      color: new THREE.Color('#e2e8f0'),
       transparent: true,
       depthWrite: false,
-      toneMapped: false,
+      toneMapped: true,
     })
   );
   const faceMesh = new THREE.Mesh(faceGeo, faceMat);
@@ -1468,8 +1477,8 @@ export function buildOdibot3D(
       const glowScale = Math.max(0.55, 1.0 - jumpArc * 0.35) * wScale;
       groundGlow.scale.setScalar(glowScale);
       (groundGlow.material as THREE.MeshBasicMaterial).opacity = Math.max(
-        0.22,
-        0.58 - jumpArc * 0.25
+        0.1,
+        0.24 - jumpArc * 0.1
       );
 
       // Secondary motion on ears, equalizer bars, and royal cape

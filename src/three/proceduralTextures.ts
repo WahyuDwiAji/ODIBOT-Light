@@ -704,29 +704,29 @@ export function createPlatformDeckTexture(
     ctx.clip();
 
     const innerGrad = ctx.createRadialGradient(256, 210, 20, 256, 256, 280);
-    innerGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
-    innerGrad.addColorStop(0.7, 'rgba(0,0,0,0.06)');
-    innerGrad.addColorStop(1, 'rgba(0,0,0,0.24)');
+    innerGrad.addColorStop(0, 'rgba(255,255,255,0.14)');
+    innerGrad.addColorStop(0.7, 'rgba(0,0,0,0.04)');
+    innerGrad.addColorStop(1, 'rgba(0,0,0,0.2)');
     ctx.fillStyle = innerGrad;
     ctx.fillRect(48, 48, 416, 416);
 
     // Subtle crisp inset panel border + high-clarity game tile motif
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.roundRect(86, 86, 340, 340, 22);
     ctx.stroke();
 
     if (motif === 'ELEVATED') {
-      // Crisp stepped diagonal corner ticks so elevated platforms read immediately
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
-      ctx.lineWidth = 7;
+      // Crisp stepped corner ticks + subtle upward step chevron so elevated tiles read immediately
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+      ctx.lineWidth = 7.5;
       ctx.lineCap = 'round';
       for (const [cx, cy, dx, dy] of [
-        [106, 106, 38, 38],
-        [406, 106, -38, 38],
-        [106, 406, 38, -38],
-        [406, 406, -38, -38],
+        [106, 106, 40, 40],
+        [406, 106, -40, 40],
+        [106, 406, 40, -40],
+        [406, 406, -40, -40],
       ] as [number, number, number, number][]) {
         ctx.beginPath();
         ctx.moveTo(cx, cy + dy);
@@ -734,6 +734,13 @@ export function createPlatformDeckTexture(
         ctx.lineTo(cx + dx, cy);
         ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.42)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(212, 272);
+      ctx.lineTo(256, 224);
+      ctx.lineTo(300, 272);
+      ctx.stroke();
     } else if (motif === 'GOAL') {
       ctx.strokeStyle = 'rgba(255,255,255,0.42)';
       ctx.lineWidth = 5.5;
@@ -1184,9 +1191,9 @@ export function drawVisorFaceCanvas(
   ctx.roundRect(w * 0.055, h * 0.1, w * 0.89, h * 0.8, h * 0.36);
   ctx.clip();
 
-  // Subtle curved top visor glass sheen
+  // Subtle curved top visor glass sheen (gentle reflection without glare)
   const sheen = ctx.createLinearGradient(0, h * 0.1, 0, h * 0.38);
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
   sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sheen;
   ctx.beginPath();
@@ -1206,15 +1213,15 @@ export function drawVisorFaceCanvas(
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.shadowColor = visorColor;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 9;
     ctx.strokeStyle = visorColor;
     ctx.lineWidth = width;
     drawPaths();
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    ctx.lineWidth = Math.max(4, width * 0.32);
+    ctx.strokeStyle = 'rgba(241, 245, 249, 0.28)';
+    ctx.lineWidth = Math.max(3, width * 0.28);
     drawPaths();
     ctx.stroke();
     ctx.restore();
@@ -1223,7 +1230,7 @@ export function drawVisorFaceCanvas(
   const fillNeon = (drawPaths: () => void) => {
     ctx.save();
     ctx.shadowColor = visorColor;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 9;
     ctx.fillStyle = visorColor;
     drawPaths();
     ctx.fill();
@@ -1535,5 +1542,110 @@ export function createStarshipDeckPbrMaps(maxAniso = 4): PillarPbrMaps {
   roughnessMap.needsUpdate = true;
 
   return { map, normalMap, roughnessMap };
+}
+
+export function createBridgeConsoleTexture(
+  accentHex = '#38bdf8',
+  maxAniso = 4
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    // Deep matte glass console backing (eye-friendly low glare)
+    ctx.fillStyle = '#071020';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Subtle diagnostic grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.lineWidth = 1;
+    for (let x = 24; x < 512; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 12);
+      ctx.lineTo(x, 244);
+      ctx.stroke();
+    }
+    for (let y = 24; y < 256; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(12, y);
+      ctx.lineTo(500, y);
+      ctx.stroke();
+    }
+
+    // Outer telemetry frame
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 492, 236);
+
+    // Left: Orbital Navigation Radar
+    const rx = 96;
+    const ry = 128;
+    ctx.strokeStyle = accentHex;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    [28, 50, 70].forEach((rad) => {
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.beginPath();
+    ctx.moveTo(rx - 74, ry);
+    ctx.lineTo(rx + 74, ry);
+    ctx.moveTo(rx, ry - 74);
+    ctx.lineTo(rx, ry + 74);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = '#22D3EE';
+    ctx.beginPath();
+    ctx.arc(rx + 26, ry - 20, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.arc(rx - 36, ry + 28, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Center: Trajectory Sine Curve & System Status Bars
+    ctx.globalAlpha = 0.72;
+    ctx.strokeStyle = '#34D399';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = 196; x <= 332; x += 6) {
+      const t = (x - 196) / 136;
+      const py = 92 + Math.sin(t * Math.PI * 3.2) * 24;
+      if (x === 196) ctx.moveTo(x, py);
+      else ctx.lineTo(x, py);
+    }
+    ctx.stroke();
+
+    const barColors = ['#38BDF8', '#22D3EE', '#34D399', '#FBBF24', '#38BDF8'];
+    const barHeights = [52, 68, 44, 60, 38];
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(200 + i * 26, 146, 18, 72);
+      ctx.fillStyle = barColors[i];
+      ctx.globalAlpha = 0.65;
+      ctx.fillRect(200 + i * 26, 218 - barHeights[i], 18, barHeights[i]);
+    }
+
+    // Right: Hull Shield & Thruster Telemetry Bars
+    ctx.globalAlpha = 0.7;
+    const widths = [110, 86, 122, 94, 72];
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+      ctx.fillRect(356, 36 + i * 38, 128, 16);
+      ctx.fillStyle = i === 3 ? '#F59E0B' : accentHex;
+      ctx.fillRect(356, 36 + i * 38, widths[i], 16);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.needsUpdate = true;
+  return tex;
 }
 
