@@ -428,7 +428,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     conceptTitle: 'Sensor Jarak & Penghindaran Tabrakan',
     conceptExplanation: 'Sensor halangan memeriksa ubin tepat di depan robot. Jika kosong atau berbeda tinggi, kondisi bernilai Benar sehingga aksi menghindar dijalankan.',
     realWorldCS: 'Penerapan: Sensor ultrasonik pada robot mobil anti-nabrak dinding.',
-    hint: 'Gunakan Ulangi 6× berisi: [Jika Ada Halangan -> Putar Kanan, Maju, Ambil Kristal].',
+    hint: 'Gunakan Ulangi 5× berisi: [Jika Ada Halangan -> Putar Kanan, Maju, Ambil Kristal].',
     gridWidth: 5,
     gridHeight: 5,
     tiles: buildGrid(5, 5, [
@@ -1087,7 +1087,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     conceptTitle: 'Pemantauan Data Telemetri Secara Real-Time',
     conceptExplanation: 'Mengamati grafik nilai variabel baterai membantu siswa memprediksi kapan energi habis dan kapan perlu isi ulang.',
     realWorldCS: 'Penerapan: Telemetri baterai kendaraan listrik (EV) dan drone pemetaan.',
-    hint: 'Maju 2× melewati Charger (+4), lalu Selama (baterai > 1) -> [Maju, Ambil Kristal], dan akhiri Maju ke Terminal Emas.',
+    hint: 'Maju, Ambil Kristal, lalu Maju melewati Charger (+4), lanjut Selama (baterai > 1) -> [Maju, Ambil Kristal], dan akhiri Maju ke Terminal Emas.',
     gridWidth: 8,
     gridHeight: 3,
     initialVariables: { baterai: 3 },
@@ -1530,7 +1530,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 1, y: 1 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 11,
+    maxBlocksFor3Stars: 9,
     allowedCommands: ['MOVE_FORWARD', 'TURN_RIGHT', 'JUMP', 'COLLECT', 'REPEAT', 'CALL_F1'],
   },
   {
@@ -1709,7 +1709,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     conceptTitle: 'Pengelolaan Kuota Energi Berbasis Data',
     conceptExplanation: 'Memantau mutasi variabel baterai dan memicu isi ulang tepat waktu menjamin skrip bekerja tanpa hardcoded step.',
     realWorldCS: 'Penerapan: Manajemen bandwidth dan kuota API pada layanan cloud.',
-    hint: 'Maju 2× melewati Charger (+4 baterai), Selama (baterai > 1): [Maju, Ambil], lalu Maju ke Terminal Emas.',
+    hint: 'Maju, Ambil Kristal, lalu Maju melewati Charger (+4 baterai), lanjut Selama (baterai > 1): [Maju, Ambil], lalu Maju ke Terminal Emas.',
     gridWidth: 8,
     gridHeight: 3,
     initialVariables: { baterai: 2 },
@@ -1787,7 +1787,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 0, y: 1 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 16,
+    maxBlocksFor3Stars: 13,
     allowedCommands: ['MOVE_FORWARD', 'TURN_LEFT', 'TURN_RIGHT', 'COLLECT', 'TOGGLE_SWITCH'],
   },
   {
@@ -2131,7 +2131,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 0, y: 2 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 13,
+    maxBlocksFor3Stars: 10,
     allowedCommands: ['MOVE_FORWARD', 'COLLECT', 'TOGGLE_SWITCH', 'REPEAT'],
   },
   {
@@ -2164,7 +2164,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 0, y: 1 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 14,
+    maxBlocksFor3Stars: 11,
     allowedCommands: ['MOVE_FORWARD', 'TURN_LEFT', 'TURN_RIGHT', 'JUMP', 'COLLECT', 'REPEAT'],
   },
   {
@@ -2199,7 +2199,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 0, y: 2 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 16,
+    maxBlocksFor3Stars: 13,
     allowedCommands: ['MOVE_FORWARD', 'TURN_LEFT', 'TURN_RIGHT', 'JUMP', 'COLLECT', 'CALL_F1'],
   },
   // ATP-F.3: Keamanan Siber, Keandalan Sistem & Etika Profesional KA (5 Misi)
@@ -2288,7 +2288,7 @@ export const EXPANSION_LEVELS: LevelDefinition[] = [
     ]),
     startPos: { x: 0, y: 1 },
     startDir: 'EAST',
-    maxBlocksFor3Stars: 9,
+    maxBlocksFor3Stars: 7,
     allowedCommands: ['MOVE_FORWARD', 'JUMP', 'COLLECT', 'REPEAT'],
   },
   {

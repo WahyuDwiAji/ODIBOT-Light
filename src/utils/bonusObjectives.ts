@@ -44,9 +44,19 @@ export function getLevelBonusObjective(level: LevelDefinition): BonusObjectiveDe
   }
 
   // Levels with battery constraints: reward finishing with spare energy
+  // Skip WHILE_VAR levels (which intentionally drain battery to 0 as loop termination)
+  // and exact-budget lvl-1-8 (explicitly teaches spending exact 5 battery units).
   const initBat = level.initialVariables?.baterai;
-  if (typeof initBat === 'number' && initBat >= 3) {
-    const targetReserve = initBat >= 6 ? 2 : 1;
+  const usesBatteryAsWhileDepletion = level.allowedCommands.includes('WHILE_VAR');
+  const isExactZeroBudgetLevel = level.id === 'lvl-1-8';
+  if (
+    typeof initBat === 'number' &&
+    initBat >= 3 &&
+    !usesBatteryAsWhileDepletion &&
+    !isExactZeroBudgetLevel
+  ) {
+    const tightOneReserve = level.id === 'lvl-5-7' || level.id === 'lvl-8-3';
+    const targetReserve = tightOneReserve ? 1 : initBat >= 6 ? 2 : 1;
     return {
       id: `bonus-${level.id}-battery`,
       kind: 'BATTERY_RESERVE',
