@@ -517,7 +517,7 @@ export const LiveQuizModal: React.FC<LiveQuizModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[76] flex items-center justify-center p-2 sm:p-5 bg-slate-950/90 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="game-panel relative w-full max-w-4xl rounded-2xl overflow-hidden text-slate-100 flex flex-col max-h-[94dvh]">
+      <div className="game-panel relative w-full max-w-4xl border border-slate-700/80 shadow-2xl rounded-2xl overflow-hidden text-slate-100 flex flex-col max-h-[94dvh]">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-950/90 gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">

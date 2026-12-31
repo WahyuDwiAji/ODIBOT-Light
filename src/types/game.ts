@@ -302,6 +302,14 @@ export interface ExecutionStep {
   traceLog?: string; // Terminal execution line
 }
 
+export interface ImpactEvent {
+  type: 'FALL' | 'CRASH' | 'ZAP';
+  dir: Direction;
+  tick: number;
+  /** True when the robot should tumble/dip briefly and bounce back onto the tile (e.g. manual control). */
+  recover?: boolean;
+}
+
 export interface QuizScoreRecord {
   score: number;
   total: number;

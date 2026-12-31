@@ -12,6 +12,7 @@ import {
   Direction,
   EducationStage,
   ExecutionStep,
+  ImpactEvent,
   LevelDefinition,
   TileData,
   UserProgress,
@@ -415,6 +416,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
   const [errorTileCoord, setErrorTileCoord] = useState<{ x: number; y: number } | null>(null);
   const [errorBlockId, setErrorBlockId] = useState<string | null>(null);
   const [errorBlockScope, setErrorBlockScope] = useState<'MAIN' | 'F1' | 'F2' | null>(null);
+  const [impactEvent, setImpactEvent] = useState<ImpactEvent | null>(null);
   const [focusBlockNonce, setFocusBlockNonce] = useState(0);
   const [breakpoints, setBreakpoints] = useState<Set<string>>(() => new Set());
   const [pausedAtBreakpoint, setPausedAtBreakpoint] = useState(false);
@@ -734,6 +736,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     setErrorTileCoord(null);
     setErrorBlockId(null);
     setErrorBlockScope(null);
+    setImpactEvent(null);
     setActiveSurpriseBanner(null);
     setSurpriseEventTick(null);
     setActiveExecutingBlockId(undefined);
@@ -1010,6 +1013,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     setErrorTileCoord(null);
     setErrorBlockId(null);
     setErrorBlockScope(null);
+    setImpactEvent(null);
     setActiveSurpriseBanner(null);
     setSurpriseEventTick(null);
     setActiveExecutingBlockId(undefined);
@@ -1144,7 +1148,18 @@ export const GameSession: React.FC<GameSessionProps> = ({
       step.status === 'ZAPPED' ||
       step.status === 'OUT_OF_ENERGY'
     ) {
-      sounds.playBump();
+      if (step.status === 'FALLEN') {
+        sounds.playFall();
+        setImpactEvent({ type: 'FALL', dir: step.robotState.dir, tick: Date.now(), recover: false });
+      } else if (step.status === 'ZAPPED') {
+        sounds.playZap();
+        setImpactEvent({ type: 'ZAP', dir: step.robotState.dir, tick: Date.now(), recover: false });
+      } else if (step.status === 'BLOCKED') {
+        sounds.playBump();
+        setImpactEvent({ type: 'CRASH', dir: step.robotState.dir, tick: Date.now(), recover: false });
+      } else {
+        sounds.playError();
+      }
       setSimulationErrorMessage(step.message || 'Pergerakan robot terhenti!');
       const simRes = currentSimResultRef.current;
       setErrorTileCoord(simRes?.failureCoord || { x: step.robotState.x, y: step.robotState.y });
@@ -1538,8 +1553,9 @@ export const GameSession: React.FC<GameSessionProps> = ({
         !tiles[ny]?.[nx] ||
         tiles[ny][nx].type === 'EMPTY'
       ) {
-        sounds.playBump();
-        setSimulationErrorMessage('Odibot tidak bisa melangkah ke sana, itu jurang ruang hampa!');
+        sounds.playFall();
+        setImpactEvent({ type: 'FALL', dir: robotState.dir, tick: Date.now(), recover: true });
+        setSimulationErrorMessage('Odibot tergelincir keluar lintasan! Untung pendorong darurat menyala.');
         return;
       }
 
@@ -1548,30 +1564,35 @@ export const GameSession: React.FC<GameSessionProps> = ({
       if (action === 'MOVE_FORWARD') {
         if (targetTile.height > robotState.height) {
           sounds.playBump();
+          setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
           setSimulationErrorMessage('Tebing terlalu tinggi! Gunakan tombol "Lompat" untuk mendaki.');
           return;
         }
         if (targetTile.height < robotState.height) {
           sounds.playBump();
+          setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
           setSimulationErrorMessage('Tebing curam! Gunakan tombol "Lompat" untuk turun aman.');
           return;
         }
       } else {
         if (targetTile.height > robotState.height + 1) {
           sounds.playBump();
+          setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
           setSimulationErrorMessage('Dinding terlalu tinggi (+2 tingkat)! Lompatan hanya menjangkau selisih 1 tingkat.');
           return;
         }
       }
 
       if (targetTile.type === 'HAZARD' && targetTile.isHazardActive) {
-        sounds.playBump();
+        sounds.playZap();
+        setImpactEvent({ type: 'ZAP', dir: robotState.dir, tick: Date.now(), recover: true });
         setSimulationErrorMessage('Awas! Laser merah menyengat Odibot! Aktifkan saklar terlebih dahulu.');
         return;
       }
 
       if (action === 'JUMP' && targetTile.hasCrate) {
         sounds.playBump();
+        setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
         setSimulationErrorMessage('Ada peti di depan! Gunakan "Maju" untuk mendorongnya.');
         return;
       }
@@ -1590,23 +1611,27 @@ export const GameSession: React.FC<GameSessionProps> = ({
           !updatedTiles[cy]?.[cx]
         ) {
           sounds.playBump();
+          setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
           setSimulationErrorMessage('Peti tidak bisa didorong keluar dari batas arena.');
           return;
         }
         const destTile = updatedTiles[cy][cx];
         if (destTile.hasCrate) {
           sounds.playBump();
+          setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
           setSimulationErrorMessage('Dua peti tidak dapat didorong bersamaan!');
           return;
         }
         if (destTile.type !== 'EMPTY') {
           if (destTile.height !== targetTile.height) {
             sounds.playBump();
+            setImpactEvent({ type: 'CRASH', dir: robotState.dir, tick: Date.now(), recover: true });
             setSimulationErrorMessage('Peti terhalang perbedaan ketinggian tebing!');
             return;
           }
           if (destTile.type === 'HAZARD' && destTile.isHazardActive) {
             sounds.playBump();
+            setImpactEvent({ type: 'ZAP', dir: robotState.dir, tick: Date.now(), recover: true });
             setSimulationErrorMessage('Peti tidak bisa didorong menembus laser aktif!');
             return;
           }
@@ -2089,6 +2114,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
     setErrorTileCoord(null);
     setErrorBlockId(null);
     setErrorBlockScope(null);
+    setImpactEvent(null);
     setActiveSurpriseBanner(null);
     setSurpriseEventTick(null);
     if (surpriseTimerRef.current) {
@@ -2694,7 +2720,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
             </button>
 
             {showMobileMoreMenu && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl p-1.5 z-50 flex flex-col gap-1 max-h-[75dvh] overflow-y-auto">
+              <div className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-76px)] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl p-1.5 z-50 flex flex-col gap-1 overflow-y-auto">
                 <button
                   onClick={() => {
                     sounds.playClick();
@@ -3066,7 +3092,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
       {/* Main Playfield Grid */}
       <div className="flex-1 flex flex-col md:grid md:grid-cols-12 gap-1.5 sm:gap-3 p-1.5 sm:p-3 min-h-0 overflow-hidden">
         {/* Left Playfield */}
-        <div className={`${mobileTab === 'ARENA' ? 'flex' : 'hidden md:flex'} md:col-span-5 flex flex-col h-full min-h-0 overflow-hidden relative`}>
+        <div className={`${mobileTab === 'ARENA' ? 'flex' : 'hidden md:flex'} md:col-span-5 min-w-0 flex flex-col h-full min-h-0 overflow-hidden relative`}>
           {/* Computer Memory HUD */}
           <div className="flex items-center justify-between mb-1.5 sm:mb-2 px-0.5 text-xs text-slate-300 shrink-0 gap-2 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -3215,6 +3241,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
               uiLanguage={uiLanguage}
               ghostPath={ghostPath}
               errorTile={errorTileCoord}
+              impactEvent={impactEvent}
               simulationSpeed={simulationSpeed}
               surpriseEventTick={surpriseEventTick}
               batteryLevel={typeof currentVariables['baterai'] === 'number' ? currentVariables['baterai'] : null}
@@ -3340,7 +3367,7 @@ export const GameSession: React.FC<GameSessionProps> = ({
         {/* Right Panel: Block Workspace */}
         <div
           ref={walkthroughWorkspaceRef}
-          className={`${mobileTab === 'CODE' ? 'flex' : 'hidden md:flex'} md:col-span-7 flex flex-col h-full min-h-0 overflow-hidden`}
+          className={`${mobileTab === 'CODE' ? 'flex' : 'hidden md:flex'} md:col-span-7 min-w-0 flex flex-col h-full min-h-0 overflow-hidden`}
         >
           <BlockWorkspace
             level={currentLevel}

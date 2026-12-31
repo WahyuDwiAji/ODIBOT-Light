@@ -387,7 +387,7 @@ export const CurriculumModal: React.FC<CurriculumModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-5 bg-slate-950/90 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="game-panel relative w-full max-w-5xl max-h-[92dvh] rounded-2xl flex flex-col overflow-hidden text-slate-100">
+      <div className="game-panel relative w-full max-w-5xl max-h-[92dvh] border border-slate-700/80 shadow-2xl rounded-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-950/85 gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -419,7 +419,7 @@ export const CurriculumModal: React.FC<CurriculumModalProps> = ({
 
         {/* Main View Switcher */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 bg-slate-950/50 border-b border-slate-800 shrink-0 flex-wrap">
-          <div className="flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl max-w-full">
             <button
               type="button"
               onClick={() => {

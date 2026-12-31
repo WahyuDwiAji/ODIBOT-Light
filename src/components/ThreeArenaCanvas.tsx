@@ -10,6 +10,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import {
   Direction,
   EquippedShopItems,
+  ImpactEvent,
   LevelDefinition,
   RobotSkinId,
   TileData,
@@ -63,6 +64,7 @@ interface ThreeArenaCanvasProps {
   } | null;
   showGhostPath: boolean;
   errorTile?: { x: number; y: number } | null;
+  impactEvent?: ImpactEvent | null;
   simulationSpeed: number;
   batteryLevel?: number | null;
   followRobot: boolean;
@@ -80,6 +82,13 @@ const DIR_YAW: Record<Direction, number> = {
   EAST: Math.PI / 2,
   NORTH: Math.PI,
   WEST: -Math.PI / 2,
+};
+
+const DIR_WORLD_VEC: Record<Direction, { dx: number; dz: number }> = {
+  NORTH: { dx: 0, dz: -1 },
+  EAST: { dx: 1, dz: 0 },
+  SOUTH: { dx: 0, dz: 1 },
+  WEST: { dx: -1, dz: 0 },
 };
 
 interface Particle3D {
@@ -124,6 +133,7 @@ function gridToWorld(
 
 const _tmpVec = new THREE.Vector3();
 const _tmpCamOffset = new THREE.Vector3();
+const _prevShakeOffset = new THREE.Vector3();
 
 export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasProps>(
   (props, ref) => {
@@ -151,6 +161,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       renderOnce?: () => void;
       updateBiome?: (zoneId: string, isNeon: boolean) => void;
       spawnBurst?: (x: number, y: number, z: number, colorHex: number, count: number) => void;
+      spawnShockwave?: (x: number, y: number, z: number, colorHex: number, dir?: Direction, vertical?: boolean) => void;
       computeIdealCamera?: (azimuthOffset?: number) => { pos: THREE.Vector3; look: THREE.Vector3 };
       azimuthStep: number;
     }>({ azimuthStep: 0 });
@@ -180,6 +191,28 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       warpProgress: 1,
       blinkTimer: 2.4,
       isBlinking: false,
+    });
+
+    const robotImpactRef = useRef<{
+      type: 'NONE' | 'FALL' | 'CRASH' | 'ZAP';
+      t: number;
+      dir: Direction;
+      recover: boolean;
+      shake: number;
+      trailCooldown: number;
+      sparkFired: boolean;
+      recoverBurstFired: boolean;
+      lastTick: number;
+    }>({
+      type: 'NONE',
+      t: 0,
+      dir: props.robotState.dir,
+      recover: false,
+      shake: 0,
+      trailCooldown: 0,
+      sparkFired: false,
+      recoverBurstFired: false,
+      lastTick: 0,
     });
 
     const prevRobotPropRef = useRef(props.robotState);
@@ -1686,9 +1719,52 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
       const activeParticles: Particle3D[] = [];
       const particleGeo = trackShared(new THREE.OctahedronGeometry(0.065, 0));
 
+      // 3D Impact Shockwave Rings (for wall crash, laser zap, and fall edge rings)
+      interface Shockwave3D {
+        mesh: THREE.Mesh;
+        life: number;
+        maxLife: number;
+        maxScale: number;
+      }
+      const activeShockwaves: Shockwave3D[] = [];
+      const shockGeo = trackShared(new THREE.RingGeometry(0.14, 0.24, 28));
+
+      const spawnShockwave = (
+        x: number,
+        y: number,
+        z: number,
+        colorHex: number,
+        dir?: Direction,
+        vertical = false
+      ) => {
+        const mat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(shockGeo, mat);
+        mesh.position.set(x, y, z);
+        if (vertical && dir) {
+          mesh.rotation.y = dir === 'EAST' || dir === 'WEST' ? Math.PI / 2 : 0;
+        } else {
+          mesh.rotation.x = -Math.PI / 2;
+        }
+        mesh.scale.setScalar(0.35);
+        mesh.renderOrder = 10;
+        particlesGroup.add(mesh);
+        activeShockwaves.push({
+          mesh,
+          life: 0,
+          maxLife: 0.42,
+          maxScale: vertical ? 2.6 : 3.0,
+        });
+      };
+
       const spawnBurst = (x: number, y: number, z: number, colorHex: number, count: number) => {
         for (let i = 0; i < count; i++) {
-          if (activeParticles.length > 90) break;
+          if (activeParticles.length > 110) break;
           const mat = new THREE.MeshBasicMaterial({
             color: colorHex,
             transparent: true,
@@ -1780,6 +1856,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           }
         },
         spawnBurst,
+        spawnShockwave,
         computeIdealCamera,
       };
 
@@ -2082,6 +2159,137 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
           );
           robotAnchor.position.set(_tmpVec.x, _tmpVec.y + 0.04, _tmpVec.z);
 
+          // Advance Fall / Wall Crash / Zap Physics
+          const imp = robotImpactRef.current;
+          let extraLocalX = 0;
+          let extraLocalY = 0;
+          let extraLocalZ = 0;
+          let extraRotX = 0;
+          let extraRotY = 0;
+          let extraRotZ = 0;
+          let impactScale = 1;
+          let impactSquashX = 1;
+          let impactSquashY = 1;
+          let hideGroundGuides = false;
+
+          if (imp.shake > 0) {
+            imp.shake = Math.max(0, imp.shake - dt * 1.15);
+          }
+
+          if (imp.type === 'FALL') {
+            imp.t += dt;
+            hideGroundGuides = !imp.recover || imp.t < 0.78;
+            if (imp.recover) {
+              // Manual off-track slip: dip downward & tumble briefly, then emergency thruster boost back!
+              const totalDur = 0.96;
+              if (imp.t < 0.46) {
+                const p = imp.t / 0.46;
+                const slip = p * 0.44;
+                extraLocalZ = slip;
+                extraLocalY = -1.55 * p * p;
+                extraRotX = p * 1.45;
+                extraRotZ = Math.sin(p * Math.PI * 2.2) * 0.55;
+                impactScale = 1 - p * 0.14;
+                imp.trailCooldown -= dt;
+                if (imp.trailCooldown <= 0) {
+                  imp.trailCooldown = 0.09;
+                  const dv = DIR_WORLD_VEC[imp.dir];
+                  spawnBurst(
+                    _tmpVec.x + dv.dx * slip,
+                    _tmpVec.y + 0.25 + extraLocalY,
+                    _tmpVec.z + dv.dz * slip,
+                    0xfbbf24,
+                    3
+                  );
+                }
+              } else if (imp.t < totalDur) {
+                if (!imp.recoverBurstFired) {
+                  imp.recoverBurstFired = true;
+                  const dv = DIR_WORLD_VEC[imp.dir];
+                  spawnBurst(_tmpVec.x + dv.dx * 0.42, _tmpVec.y - 1.15, _tmpVec.z + dv.dz * 0.42, 0x22d3ee, 14);
+                  spawnShockwave(_tmpVec.x + dv.dx * 0.42, _tmpVec.y - 1.0, _tmpVec.z + dv.dz * 0.42, 0x22d3ee);
+                }
+                const p = (imp.t - 0.46) / (totalDur - 0.46);
+                const easeOut = 1 - Math.pow(1 - p, 3);
+                extraLocalZ = 0.44 * (1 - easeOut);
+                extraLocalY = -1.55 * (1 - easeOut) + Math.sin(p * Math.PI) * 0.28;
+                extraRotX = 1.45 * (1 - easeOut);
+                extraRotZ = Math.sin((1 - p) * Math.PI * 2) * 0.22 * (1 - p);
+                impactScale = 0.86 + 0.14 * easeOut;
+              } else {
+                imp.type = 'NONE';
+                imp.t = 0;
+              }
+            } else {
+              // Automated simulation FALLEN: dramatic tumble plunge into the abyss!
+              const ft = Math.min(imp.t, 1.55);
+              extraLocalY = -3.9 * ft * ft;
+              extraRotX = ft * 4.8;
+              extraRotZ = ft * 3.4;
+              extraRotY = ft * 2.9;
+              impactScale = Math.max(0.06, 1 - ft * 0.56);
+              if (imp.t < 1.1) {
+                imp.trailCooldown -= dt;
+                if (imp.trailCooldown <= 0) {
+                  imp.trailCooldown = 0.085;
+                  spawnBurst(
+                    _tmpVec.x,
+                    Math.max(_tmpVec.y - 4.2, _tmpVec.y + 0.35 + extraLocalY),
+                    _tmpVec.z,
+                    ft < 0.45 ? 0xfbbf24 : 0x38bdf8,
+                    3
+                  );
+                }
+              }
+            }
+          } else if (imp.type === 'CRASH' || imp.type === 'ZAP') {
+            imp.t += dt;
+            const totalDur = imp.type === 'ZAP' ? 0.68 : 0.62;
+            const isZap = imp.type === 'ZAP';
+            if (imp.t < 0.1) {
+              // Lunge forward sharply into the wall / laser
+              const p = imp.t / 0.1;
+              extraLocalZ = p * 0.34;
+              extraRotX = p * 0.24;
+            } else if (imp.t < 0.19) {
+              // Impact crunch squash!
+              if (!imp.sparkFired) {
+                imp.sparkFired = true;
+                const dv = DIR_WORLD_VEC[imp.dir];
+                const ix = _tmpVec.x + dv.dx * 0.42;
+                const iy = _tmpVec.y + 0.44;
+                const iz = _tmpVec.z + dv.dz * 0.42;
+                spawnBurst(ix, iy, iz, isZap ? 0xf43f5e : 0xfb923c, isZap ? 20 : 16);
+                spawnBurst(ix, iy, iz, isZap ? 0xfef08a : 0xfde047, 8);
+                spawnShockwave(ix, iy, iz, isZap ? 0xf43f5e : 0xfb923c, imp.dir, true);
+              }
+              const p = (imp.t - 0.1) / 0.09;
+              extraLocalZ = 0.34 - p * 0.05;
+              impactSquashX = 1 + 0.26 * (1 - p * 0.3);
+              impactSquashY = 1 - 0.26 * (1 - p * 0.3);
+              extraRotX = 0.24 - p * 0.42;
+            } else if (imp.t < totalDur) {
+              // Recoil bounce + dizzy wobble settle
+              const p = (imp.t - 0.19) / (totalDur - 0.19);
+              const decay = Math.pow(1 - p, 1.5);
+              extraLocalZ = -0.15 * Math.sin(p * Math.PI) * decay;
+              extraLocalY = Math.sin(p * Math.PI) * 0.22 * decay;
+              extraRotX = -0.24 * decay;
+              extraRotZ = Math.sin(p * Math.PI * 3.8) * 0.32 * decay;
+              if (isZap && p < 0.55) {
+                extraLocalX = Math.sin(imp.t * 78) * 0.055 * (1 - p);
+              }
+              impactSquashX = 1 + Math.sin(p * Math.PI * 2) * 0.08 * decay;
+              impactSquashY = 1 - Math.sin(p * Math.PI * 2) * 0.08 * decay;
+            } else {
+              imp.type = 'NONE';
+              imp.t = 0;
+            }
+          }
+
+          robotTileFrame.visible = !hideGroundGuides;
+          robotDirArrow.visible = !hideGroundGuides;
+
           const warpSpiral = ra.warpProgress < 1 ? (1 - ra.warpProgress) * Math.PI * 2 : 0;
           const victorySpin = cur.victoryActive ? Math.sin(elapsed * 2.2) * 0.38 : 0;
           robotAnchor.rotation.y = ra.currentYaw + warpSpiral + victorySpin;
@@ -2095,34 +2303,49 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
               : 1;
 
           robotPointLight.intensity =
-            0.34 + ra.jumpArc * 0.2 + ra.actionPulse * 0.28 + (cur.victoryActive ? 0.14 : 0);
+            imp.type === 'FALL' && !imp.recover
+              ? Math.max(0.05, 0.34 * impactScale)
+              : imp.type === 'CRASH' || imp.type === 'ZAP'
+              ? 0.72
+              : 0.34 + ra.jumpArc * 0.2 + ra.actionPulse * 0.28 + (cur.victoryActive ? 0.14 : 0);
 
           let visorMood: VisorMood = 'idle';
           if (cur.victoryActive || cur.isGreetingVoice) visorMood = 'celebrating';
-          else if (cur.errorTile || (cur.batteryLevel !== null && cur.batteryLevel !== undefined && cur.batteryLevel <= 1))
+          else if (
+            imp.type !== 'NONE' ||
+            cur.impactEvent ||
+            cur.errorTile ||
+            (cur.batteryLevel !== null && cur.batteryLevel !== undefined && cur.batteryLevel <= 1)
+          )
             visorMood = 'shocked';
           else if (cur.isThinking) visorMood = 'thinking';
           else if (ra.isJumping) visorMood = 'excited';
           else if (ra.isMoving) visorMood = 'happy';
+
+          if (robotHandles) {
+            robotHandles.root.position.set(extraLocalX, extraLocalY, extraLocalZ);
+            robotHandles.root.rotation.set(extraRotX, extraRotY, extraRotZ);
+            robotHandles.root.visible = !(imp.type === 'FALL' && !imp.recover && imp.t > 1.38);
+          }
 
           robotHandles?.updatePose({
             elapsed,
             dt,
             mood: visorMood,
             visorColor: skin.visorColor,
-            isBlinking: ra.isBlinking,
-            isMoving: ra.isMoving,
-            isJumping: ra.isJumping,
-            isCelebrating: cur.victoryActive,
+            isBlinking: ra.isBlinking && imp.type === 'NONE',
+            isMoving: ra.isMoving && imp.type === 'NONE',
+            isJumping: ra.isJumping && imp.type === 'NONE',
+            isCelebrating: cur.victoryActive && imp.type === 'NONE',
             leanAngle: ra.leanAngle,
-            squashX: ra.squashX + bounceSquash * 0.85,
-            squashY: ra.squashY - bounceSquash,
+            squashX: (ra.squashX + bounceSquash * 0.85) * impactSquashX,
+            squashY: (ra.squashY - bounceSquash) * impactSquashY,
             jumpArc: ra.jumpArc,
             actionPulse: ra.actionPulse,
-            warpScale: warpEase,
+            warpScale: warpEase * impactScale,
           });
 
-          // 4. Update 3D Particle Bursts
+          // 4. Update 3D Particle Bursts & Shockwave Rings
           for (let i = activeParticles.length - 1; i >= 0; i--) {
             const p = activeParticles[i];
             p.life += dt;
@@ -2143,7 +2366,26 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
             p.mesh.scale.setScalar(alpha);
           }
 
-          // 5. Smooth Camera Commands or Follow-Robot Tracking
+          for (let i = activeShockwaves.length - 1; i >= 0; i--) {
+            const sw = activeShockwaves[i];
+            sw.life += dt;
+            if (sw.life >= sw.maxLife) {
+              particlesGroup.remove(sw.mesh);
+              (sw.mesh.material as THREE.Material).dispose();
+              activeShockwaves.splice(i, 1);
+              continue;
+            }
+            const sp = sw.life / sw.maxLife;
+            const sEase = 1 - Math.pow(1 - sp, 3);
+            sw.mesh.scale.setScalar(0.35 + sEase * sw.maxScale);
+            (sw.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - sp) * 0.92;
+          }
+
+          // 5. Restore previous zero-drift camera shake before damping / OrbitControls update
+          camera.position.sub(_prevShakeOffset);
+          _prevShakeOffset.set(0, 0, 0);
+
+          // Smooth Camera Commands or Follow-Robot Tracking
           if (camCommandRef.current.active) {
             const lambda = 7.5;
             camera.position.x = THREE.MathUtils.damp(
@@ -2209,6 +2451,18 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
 
           controls.update();
           starshipUpdateCutawayRef?.(camera.position, dt, false);
+
+          // Apply zero-drift damped camera shake during fall / wall crash / zap
+          const shakeAmt = robotImpactRef.current.shake;
+          if (shakeAmt > 0.004) {
+            _prevShakeOffset.set(
+              (Math.random() - 0.5) * shakeAmt * 0.72,
+              (Math.random() - 0.5) * shakeAmt * 0.58,
+              (Math.random() - 0.5) * shakeAmt * 0.72
+            );
+            camera.position.add(_prevShakeOffset);
+          }
+
           renderScene();
         }
 
@@ -2234,6 +2488,7 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         ghostDisposables.forEach((d) => d.dispose());
         sharedDisposables.forEach((d) => d.dispose());
         activeParticles.forEach((p) => (p.mesh.material as THREE.Material).dispose());
+        activeShockwaves.forEach((sw) => (sw.mesh.material as THREE.Material).dispose());
         robotHandles?.dispose();
         env.dispose();
         composerRT?.dispose();
@@ -2310,6 +2565,12 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         ra.leanAngle = 0;
         ra.actionPulse = 0;
         ra.warpProgress = 1;
+        const imp = robotImpactRef.current;
+        imp.type = 'NONE';
+        imp.t = 0;
+        imp.shake = 0;
+        imp.sparkFired = false;
+        imp.recoverBurstFired = false;
         return;
       }
 
@@ -2395,6 +2656,52 @@ export const ThreeArenaCanvas = forwardRef<ThreeArenaHandle, ThreeArenaCanvasPro
         sceneApiRef.current.spawnBurst?.(_tmpVec.x, _tmpVec.y + 0.55, _tmpVec.z, 0x38bdf8, 18);
       }
     }, [props.robotState, props.activeAction, props.level.gridWidth, props.level.gridHeight]);
+
+    // Trigger dramatic 3D Fall / Wall Crash / Zap impact animation
+    useEffect(() => {
+      const evt = props.impactEvent;
+      const imp = robotImpactRef.current;
+      if (!evt) {
+        if (imp.type !== 'NONE') {
+          imp.type = 'NONE';
+          imp.t = 0;
+          imp.shake = 0;
+          imp.sparkFired = false;
+          imp.recoverBurstFired = false;
+        }
+        return;
+      }
+      if (evt.tick === imp.lastTick) return;
+      imp.lastTick = evt.tick;
+      imp.type = evt.type;
+      imp.t = 0;
+      imp.dir = evt.dir;
+      imp.recover = Boolean(evt.recover);
+      imp.trailCooldown = 0;
+      imp.sparkFired = false;
+      imp.recoverBurstFired = false;
+      imp.shake = evt.type === 'ZAP' ? 0.3 : evt.type === 'FALL' ? 0.22 : 0.26;
+
+      if (evt.type === 'FALL') {
+        gridToWorld(
+          props.robotState.x,
+          props.robotState.y,
+          props.robotState.height,
+          props.level.gridWidth,
+          props.level.gridHeight,
+          _tmpVec
+        );
+        sceneApiRef.current.spawnBurst?.(_tmpVec.x, _tmpVec.y + 0.3, _tmpVec.z, 0xfbbf24, 10);
+        sceneApiRef.current.spawnShockwave?.(_tmpVec.x, _tmpVec.y + 0.08, _tmpVec.z, 0xfbbf24);
+      }
+    }, [
+      props.impactEvent,
+      props.robotState.x,
+      props.robotState.y,
+      props.robotState.height,
+      props.level.gridWidth,
+      props.level.gridHeight,
+    ]);
 
     // Trigger celebratory fireworks burst on victory
     useEffect(() => {

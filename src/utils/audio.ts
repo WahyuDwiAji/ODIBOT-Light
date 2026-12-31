@@ -875,22 +875,124 @@ class SoundSystem {
 
   public playBump() {
     this.withCtx((ctx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
       const now = ctx.currentTime;
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.exponentialRampToValueAtTime(70, now + 0.12);
+      // Low metallic body thud
+      const thud = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thud.type = 'sawtooth';
+      thud.frequency.setValueAtTime(165, now);
+      thud.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+      thudGain.gain.setValueAtTime(0.24, now);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      thud.connect(thudGain);
+      thudGain.connect(this.getSfxOut(ctx));
+      thud.start(now);
+      thud.stop(now + 0.19);
 
-      gain.gain.setValueAtTime(0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      // Crisp short metallic clang overtone
+      const clang = ctx.createOscillator();
+      const clangGain = ctx.createGain();
+      clang.type = 'square';
+      clang.frequency.setValueAtTime(340, now);
+      clang.frequency.exponentialRampToValueAtTime(190, now + 0.08);
+      clangGain.gain.setValueAtTime(0.09, now);
+      clangGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      clang.connect(clangGain);
+      clangGain.connect(this.getSfxOut(ctx));
+      clang.start(now);
+      clang.stop(now + 0.1);
 
-      osc.connect(gain);
-      gain.connect(this.getSfxOut(ctx));
+      // Secondary recoil knock
+      const recoil = ctx.createOscillator();
+      const recoilGain = ctx.createGain();
+      recoil.type = 'triangle';
+      recoil.frequency.setValueAtTime(115, now + 0.11);
+      recoil.frequency.exponentialRampToValueAtTime(62, now + 0.22);
+      recoilGain.gain.setValueAtTime(0.11, now + 0.11);
+      recoilGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      recoil.connect(recoilGain);
+      recoilGain.connect(this.getSfxOut(ctx));
+      recoil.start(now + 0.11);
+      recoil.stop(now + 0.24);
+    });
+    this.playRobotOops();
+  }
 
-      osc.start(now);
-      osc.stop(now + 0.13);
+  public playFall() {
+    this.withCtx((ctx) => {
+      const now = ctx.currentTime;
+
+      // Descending slip-and-fall whistle
+      const whistle = ctx.createOscillator();
+      const whistleGain = ctx.createGain();
+      whistle.type = 'triangle';
+      whistle.frequency.setValueAtTime(740, now);
+      whistle.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+      whistle.frequency.exponentialRampToValueAtTime(95, now + 0.68);
+      whistleGain.gain.setValueAtTime(0.001, now);
+      whistleGain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      whistleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      whistle.connect(whistleGain);
+      whistleGain.connect(this.getSfxOut(ctx));
+      whistle.start(now);
+      whistle.stop(now + 0.74);
+
+      // Subtle downward air rush / wind sweep
+      const bufferSize = Math.floor(ctx.sampleRate * 0.55);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1200, now);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.52);
+      filter.Q.value = 1.6;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.09, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.getSfxOut(ctx));
+      noise.start(now);
+
+      // Distant muted thud at bottom
+      const thud = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(110, now + 0.62);
+      thud.frequency.exponentialRampToValueAtTime(38, now + 0.88);
+      thudGain.gain.setValueAtTime(0.001, now + 0.62);
+      thudGain.gain.linearRampToValueAtTime(0.16, now + 0.64);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      thud.connect(thudGain);
+      thudGain.connect(this.getSfxOut(ctx));
+      thud.start(now + 0.62);
+      thud.stop(now + 0.92);
+    });
+    this.playRobotOops();
+  }
+
+  public playZap() {
+    this.withCtx((ctx) => {
+      const now = ctx.currentTime;
+      [0, 0.08, 0.16].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520 - idx * 90, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(140, now + offset + 0.07);
+        gain.gain.setValueAtTime(0.14, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
+        osc.connect(gain);
+        gain.connect(this.getSfxOut(ctx));
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.08);
+      });
     });
     this.playRobotOops();
   }

@@ -1355,7 +1355,7 @@ export const BlockWorkspace: React.FC<BlockWorkspaceProps> = React.memo(({
   return (
     <div className="game-panel flex flex-col h-full border border-slate-700/80 rounded-xl sm:rounded-2xl overflow-hidden shadow-xl">
       {/* Row 1: Unified Header — Tabs, Run Button (Desktop), Auto-Run, Mode & Actions */}
-      <div className="flex items-center justify-between px-2.5 sm:px-3 py-1.5 bg-slate-950/90 border-b border-slate-800/90 gap-2 shrink-0 overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap items-center justify-between px-2.5 sm:px-3 py-1.5 bg-slate-950/90 border-b border-slate-800/90 gap-x-2 gap-y-1.5 shrink-0">
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => {
@@ -2549,7 +2549,7 @@ const BlockCard: React.FC<BlockCardProps> = React.memo(({
           <span className="w-5 h-5 rounded-md bg-black/25 border border-white/15 flex items-center justify-center shrink-0">
             <CommandBlockIcon type={block.type} className="w-3.5 h-3.5 text-white" />
           </span>
-          <span className="text-xs font-bold truncate drop-shadow-sm">{label}</span>
+          <span className="text-xs font-bold truncate min-w-[84px] drop-shadow-sm">{label}</span>
           {isPausedAtBreakpoint ? (
             <span className="px-1.5 py-0.2 bg-rose-500 text-white rounded text-[9px] font-black uppercase tracking-wider shrink-0">
               Pause BP

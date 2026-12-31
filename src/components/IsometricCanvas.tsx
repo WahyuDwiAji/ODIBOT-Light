@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { CommandType, Direction, EquippedShopItems, LevelDefinition, RobotSkinId, TileData } from '../types/game';
+import { CommandType, Direction, EquippedShopItems, ImpactEvent, LevelDefinition, RobotSkinId, TileData } from '../types/game';
 import { GhostPathPoint } from '../utils/simulation';
 import { ROBOT_SKINS } from '../data/skins';
 import { OdibotMascot } from './OdibotMascot';
@@ -115,6 +115,7 @@ interface IsometricCanvasProps {
     failureCoord?: { x: number; y: number };
   } | null;
   errorTile?: { x: number; y: number } | null;
+  impactEvent?: ImpactEvent | null;
   simulationSpeed?: number;
   surpriseEventTick?: { id: string; x: number; y: number; tick: number } | null;
   batteryLevel?: number | null;
@@ -181,6 +182,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
   uiTheme = 'neon',
   ghostPath = null,
   errorTile = null,
+  impactEvent = null,
   simulationSpeed = 1,
   surpriseEventTick = null,
   batteryLevel = null,
@@ -301,6 +303,27 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
   const prevRobotStateRef = useRef(robotState);
   const prevTilesRef = useRef(tiles);
   const prevStepCountRef = useRef(executionStepCount);
+  const impactAnimRef = useRef<{
+    type: 'NONE' | 'FALL' | 'CRASH' | 'ZAP';
+    t: number;
+    dir: Direction;
+    recover: boolean;
+    shake: number;
+    sparkFired: boolean;
+    recoverBurstFired: boolean;
+    trailCooldown: number;
+    lastTick: number;
+  }>({
+    type: 'NONE',
+    t: 0,
+    dir: robotState.dir,
+    recover: false,
+    shake: 0,
+    sparkFired: false,
+    recoverBurstFired: false,
+    trailCooldown: 0,
+    lastTick: 0,
+  });
 
   // Track footprints
   useEffect(() => {
@@ -409,6 +432,12 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
       r.landingBounce = 0;
       r.actionPulse = 0;
       r.pendingBurst = null;
+      const imp = impactAnimRef.current;
+      imp.type = 'NONE';
+      imp.t = 0;
+      imp.shake = 0;
+      imp.sparkFired = false;
+      imp.recoverBurstFired = false;
       prevTilesRef.current = tiles;
       return;
     }
@@ -560,6 +589,31 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
     spawnFireworkBurst(w * 0.5, h * 0.42, '#EC4899', '#FDE047');
     spawnParticles(w * 0.5, h * 0.48, 22, ['#F472B6', '#FDE047', '#22D3EE', '#FFFFFF'], 'star');
   }, [surpriseEventTick, spawnFireworkBurst, spawnParticles]);
+
+  // Trigger 2D / Isometric Fall, Wall Crash & Laser Zap animation state
+  useEffect(() => {
+    const imp = impactAnimRef.current;
+    if (!impactEvent) {
+      if (imp.type !== 'NONE') {
+        imp.type = 'NONE';
+        imp.t = 0;
+        imp.shake = 0;
+        imp.sparkFired = false;
+        imp.recoverBurstFired = false;
+      }
+      return;
+    }
+    if (impactEvent.tick === imp.lastTick) return;
+    imp.lastTick = impactEvent.tick;
+    imp.type = impactEvent.type;
+    imp.t = 0;
+    imp.dir = impactEvent.dir;
+    imp.recover = Boolean(impactEvent.recover);
+    imp.shake = impactEvent.type === 'ZAP' ? 10 : impactEvent.type === 'FALL' ? 7 : 9;
+    imp.sparkFired = false;
+    imp.recoverBurstFired = false;
+    imp.trailCooldown = 0;
+  }, [impactEvent]);
 
   const canvasSizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const renderStateRef = useRef({
@@ -720,7 +774,13 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
       }
 
       ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const impState = impactAnimRef.current;
+      if (impState.shake > 0) {
+        impState.shake = Math.max(0, impState.shake - dt * 28);
+      }
+      const shakeX = impState.shake > 0.2 ? (Math.random() - 0.5) * impState.shake : 0;
+      const shakeY = impState.shake > 0.2 ? (Math.random() - 0.5) * impState.shake * 0.85 : 0;
+      ctx.setTransform(dpr, 0, 0, dpr, shakeX * dpr, shakeY * dpr);
 
       // 1. Draw Vibrant 3D Diorama Sky, Sunlit Clouds, Distant Hills & Biome Glow
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -1011,9 +1071,158 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         centerY = height / 2 + curPan.y - (curPerspective === 'ISO' ? 12 : 0);
       }
 
+      // Advance 2D/ISO Fall, Wall Crash & Laser Zap physics
+      let impOffsetX = 0;
+      let impOffsetY = 0;
+      let impRot = 0;
+      let impScale = 1;
+      let impSquashX = 1;
+      let impSquashY = 1;
+      let impAlpha = 1;
+
+      const impAngle = DIR_ANGLES[impState.dir];
+      const iWorldDX = Math.cos(impAngle);
+      const iWorldDY = Math.sin(impAngle);
+      const iRotDX = iWorldDX * rotCos - iWorldDY * rotSin;
+      const iRotDY = iWorldDX * rotSin + iWorldDY * rotCos;
+      const iDirScreenX = curPerspective === 'TOP_DOWN' ? iRotDX : (iRotDX - iRotDY) * 0.82;
+      const iDirScreenY = curPerspective === 'TOP_DOWN' ? iRotDY : (iRotDX + iRotDY) * 0.45;
+
       // Emit world-synced screen-space motion & action particles at Odibot's exact rendered position
       const rxScreen = centerX + robotScreen.x * effectiveZoom;
       const ryScreen = centerY + (robotScreen.y - r.jumpArc - actionLift) * effectiveZoom;
+
+      if (impState.type === 'FALL') {
+        impState.t += dt;
+        if (!impState.sparkFired) {
+          impState.sparkFired = true;
+          spawnParticles(rxScreen, ryScreen, 10, ['#FBBF24', '#F87171', '#FFFFFF'], 'spark');
+          fireworkRingsRef.current.push({
+            x: rxScreen,
+            y: ryScreen + 4 * effectiveZoom,
+            radius: 4,
+            maxRadius: 34 * effectiveZoom,
+            color: '#FBBF24',
+            alpha: 0.9,
+          });
+        }
+        if (impState.recover) {
+          const totalDur = 0.94;
+          if (impState.t < 0.45) {
+            const p = impState.t / 0.45;
+            impOffsetX = iDirScreenX * 26 * p;
+            impOffsetY = iDirScreenY * 22 * p + 72 * p * p;
+            impRot = p * 1.6;
+            impScale = 1 - p * 0.16;
+            impState.trailCooldown -= dt;
+            if (impState.trailCooldown <= 0) {
+              impState.trailCooldown = 0.08;
+              spawnParticles(
+                rxScreen + impOffsetX * effectiveZoom,
+                ryScreen + impOffsetY * effectiveZoom,
+                3,
+                ['#FBBF24', '#38BDF8'],
+                'circle'
+              );
+            }
+          } else if (impState.t < totalDur) {
+            if (!impState.recoverBurstFired) {
+              impState.recoverBurstFired = true;
+              spawnParticles(
+                rxScreen + iDirScreenX * 26 * effectiveZoom,
+                ryScreen + (iDirScreenY * 22 + 65) * effectiveZoom,
+                14,
+                ['#22D3EE', '#67E8F9', '#FFFFFF'],
+                'spark'
+              );
+              fireworkRingsRef.current.push({
+                x: rxScreen + iDirScreenX * 26 * effectiveZoom,
+                y: ryScreen + (iDirScreenY * 22 + 65) * effectiveZoom,
+                radius: 4,
+                maxRadius: 36 * effectiveZoom,
+                color: '#22D3EE',
+                alpha: 0.9,
+              });
+            }
+            const p = (impState.t - 0.45) / (totalDur - 0.45);
+            const easeOut = 1 - Math.pow(1 - p, 3);
+            impOffsetX = iDirScreenX * 26 * (1 - easeOut);
+            impOffsetY = iDirScreenY * 22 * (1 - easeOut) + 72 * (1 - easeOut) - Math.sin(p * Math.PI) * 16;
+            impRot = 1.6 * (1 - easeOut);
+            impScale = 0.84 + 0.16 * easeOut;
+          } else {
+            impState.type = 'NONE';
+            impState.t = 0;
+          }
+        } else {
+          const ft = Math.min(impState.t, 1.45);
+          impOffsetY = 148 * ft * ft;
+          impRot = ft * 5.2;
+          impScale = Math.max(0.12, 1 - ft * 0.56);
+          impAlpha = Math.max(0, 1 - Math.max(0, ft - 0.72) * 1.45);
+          if (impState.t < 1.0) {
+            impState.trailCooldown -= dt;
+            if (impState.trailCooldown <= 0) {
+              impState.trailCooldown = 0.08;
+              spawnParticles(
+                rxScreen,
+                ryScreen + impOffsetY * effectiveZoom,
+                3,
+                ft < 0.45 ? ['#FBBF24', '#F87171'] : ['#38BDF8', '#E2E8F0'],
+                'circle'
+              );
+            }
+          }
+        }
+      } else if (impState.type === 'CRASH' || impState.type === 'ZAP') {
+        impState.t += dt;
+        const isZap = impState.type === 'ZAP';
+        const totalDur = isZap ? 0.66 : 0.6;
+        if (impState.t < 0.1) {
+          const p = impState.t / 0.1;
+          impOffsetX = iDirScreenX * 24 * p;
+          impOffsetY = iDirScreenY * 20 * p;
+          impRot = Math.sign(iDirScreenX || 1) * 0.2 * p;
+        } else if (impState.t < 0.19) {
+          if (!impState.sparkFired) {
+            impState.sparkFired = true;
+            const ix = rxScreen + iDirScreenX * 28 * effectiveZoom;
+            const iy = ryScreen + (iDirScreenY * 22 - 10) * effectiveZoom;
+            spawnParticles(
+              ix,
+              iy,
+              isZap ? 18 : 14,
+              isZap ? ['#F43F5E', '#FEF08A', '#FFFFFF'] : ['#FB923C', '#FDE047', '#EF4444'],
+              'spark'
+            );
+            fireworkRingsRef.current.push({
+              x: ix,
+              y: iy,
+              radius: 4,
+              maxRadius: (isZap ? 42 : 34) * effectiveZoom,
+              color: isZap ? '#F43F5E' : '#FB923C',
+              alpha: 0.95,
+            });
+          }
+          const p = (impState.t - 0.1) / 0.09;
+          impOffsetX = iDirScreenX * (24 - 4 * p);
+          impOffsetY = iDirScreenY * (20 - 4 * p);
+          impSquashX = 1.24 - 0.08 * p;
+          impSquashY = 0.76 + 0.08 * p;
+          impRot = -Math.sign(iDirScreenX || 1) * 0.18;
+        } else if (impState.t < totalDur) {
+          const p = (impState.t - 0.19) / (totalDur - 0.19);
+          const decay = Math.pow(1 - p, 1.5);
+          impOffsetX = -iDirScreenX * 10 * Math.sin(p * Math.PI) * decay + (isZap && p < 0.55 ? Math.sin(impState.t * 82) * 3.5 * (1 - p) : 0);
+          impOffsetY = -iDirScreenY * 8 * Math.sin(p * Math.PI) * decay - Math.sin(p * Math.PI) * 12 * decay;
+          impRot = Math.sin(p * Math.PI * 3.8) * 0.28 * decay;
+          impSquashX = 1 + Math.sin(p * Math.PI * 2) * 0.08 * decay;
+          impSquashY = 1 - Math.sin(p * Math.PI * 2) * 0.08 * decay;
+        } else {
+          impState.type = 'NONE';
+          impState.t = 0;
+        }
+      }
 
       if (r.pendingBurst) {
         const burst = r.pendingBurst;
@@ -2222,8 +2431,12 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         const isHappyFace = curVictory || (r.actionPulse > 0.25 && r.lastActionType === 'COLLECT');
         const isProcessingCode = curSimulating && !curVictory;
 
+        if (impAlpha <= 0.02) return;
         ctx.save();
-        ctx.translate(screenX, screenY - r.jumpArc - actionLift);
+        ctx.globalAlpha = impAlpha;
+        ctx.translate(screenX + impOffsetX, screenY - r.jumpArc - actionLift + impOffsetY);
+        ctx.scale(impScale * impSquashX, impScale * impSquashY);
+        ctx.rotate(impRot);
 
         if (curPerspective === 'TOP_DOWN') {
           // --- 3D-Shaded Top-Down Modern Astro-Mecha Odibot ---
@@ -4533,6 +4746,22 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
     speechText = isEn
       ? 'HOORAY! Mission accomplished cleanly! Great job!'
       : 'HORE! Misi berhasil diselesaikan dengan sukses! 🎉 Kamu pintar sekali!';
+  } else if (impactEvent?.type === 'FALL') {
+    speechText = impactEvent.recover
+      ? isEn
+        ? 'WHOA! Almost fell off the track — emergency thrusters saved me!'
+        : 'ADUH! Hampir jatuh keluar lintasan — untung pendorong darurat menyala!'
+      : isEn
+      ? 'WHOAA! Odibot fell off the platform! Check your path or turn direction.'
+      : 'ADUH! Odibot jatuh keluar lintasan! Periksa langkah atau arah belok.';
+  } else if (impactEvent?.type === 'CRASH') {
+    speechText = isEn
+      ? 'BONK! Odibot bumped into an obstacle! Try Jump or turn first.'
+      : 'BRAK! Odibot menabrak dinding / halangan! Gunakan Lompat atau belok dulu.';
+  } else if (impactEvent?.type === 'ZAP') {
+    speechText = isEn
+      ? 'ZAP! Hit an active laser beam! Toggle the switch first.'
+      : 'BZZZT! Odibot tersengat laser aktif! Aktifkan saklar terlebih dahulu.';
   } else if (autoRunCountdown !== null && autoRunCountdown !== undefined) {
     speechText = isEn
       ? 'Booting thrusters! Odibot will auto-run in 1 second...'
@@ -4719,6 +4948,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
             ghostPath={ghostPath}
             showGhostPath={showGhostPath}
             errorTile={errorTile}
+            impactEvent={impactEvent}
             simulationSpeed={simulationSpeed}
             batteryLevel={batteryLevel}
             followRobot={followRobot}
@@ -4941,13 +5171,15 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           )}
         </div>
 
-        {/* Floating Odibot Mascot Speech Bubble HUD (compact on mobile so grid stays clear) */}
+        {/* Floating Odibot Mascot Speech Bubble HUD (dynamically clears minimap on sm+) */}
         <div
           className={`${
             perspectiveMode === '3D'
               ? 'bg-[#061534]/92 shadow-[0_0_22px_rgba(34,211,238,0.2)]'
               : `${uiTheme === 'neon' ? 'game-panel-neon' : 'game-panel'} backdrop-blur-md shadow-xl`
-          } absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-auto flex items-center gap-2 p-1.5 sm:p-2 border rounded-xl sm:rounded-2xl pointer-events-auto max-w-lg transition-colors ${
+          } absolute top-2 left-2 right-2 sm:top-3 sm:left-3 ${
+            showMinimap ? 'sm:right-[170px]' : 'sm:right-[118px]'
+          } flex items-center gap-2 p-1.5 sm:p-2 border rounded-xl sm:rounded-2xl pointer-events-auto sm:max-w-lg transition-colors ${
             isSimulating && !victoryActive
               ? 'border-cyan-400/80'
               : perspectiveMode === '3D'
@@ -5164,13 +5396,15 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           </div>
         )}
 
-        {/* Floating Camera Controls (touch-sized buttons, never colliding on mobile) */}
+        {/* Floating Camera Controls (touch-sized buttons, dynamically clearing D-Pad on sm+) */}
         <div
           className={`${
             perspectiveMode === '3D'
               ? 'bg-[#061534]/95 border-cyan-400/55 shadow-[0_0_22px_rgba(34,211,238,0.2)]'
               : `${uiTheme === 'neon' ? 'game-panel-neon' : 'game-panel'} backdrop-blur-md border-slate-700/80 shadow-lg`
-          } absolute bottom-2 left-2 sm:bottom-3 sm:left-3 flex items-center gap-1 p-1 border rounded-xl text-slate-300 pointer-events-auto max-w-[calc(100%-16px)] overflow-x-auto no-scrollbar`}
+          } absolute bottom-2 left-2 sm:bottom-3 sm:left-3 flex items-center gap-1 p-1 border rounded-xl text-slate-300 pointer-events-auto max-w-[calc(100%-16px)] ${
+            showDPad && onManualAction ? 'sm:max-w-[calc(100%-184px)]' : 'sm:max-w-[calc(100%-24px)]'
+          } overflow-x-auto no-scrollbar`}
         >
           {/* Toggle Perspective (3D WebGL / Isometrik / 2D Denah) */}
           <button

@@ -210,7 +210,7 @@ export const ConceptModal: React.FC<ConceptModalProps> = ({ onClose, activeConce
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-slate-950/90 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="game-panel relative w-full max-w-5xl max-h-[92dvh] rounded-2xl flex flex-col overflow-hidden text-slate-100">
+      <div className="game-panel relative w-full max-w-5xl max-h-[92dvh] border border-slate-700/80 shadow-2xl rounded-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Modal Top Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-800 bg-slate-950/80 shrink-0 gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">

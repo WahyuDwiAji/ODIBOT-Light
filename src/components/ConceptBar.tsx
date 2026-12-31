@@ -138,15 +138,15 @@ export const ConceptBar: React.FC<ConceptBarProps> = React.memo(({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="hidden md:inline font-mono text-[10px] font-bold text-emerald-300 shrink-0"
               title={`${currInfo.tema} — ${currInfo.tujuanPembelajaran}`}
             >
               TP 1 · {currInfo.atpCode === 'ATP-C.1' ? 'Konsep Dasar' : 'Algoritma & Flowchart'}
             </span>
-            <span className="hidden md:inline text-slate-600" aria-hidden="true">·</span>
-            <span className="text-xs font-extrabold text-white font-display truncate">
+            <span className="hidden md:inline text-slate-600 shrink-0" aria-hidden="true">·</span>
+            <span className="text-xs font-extrabold text-white font-display truncate min-w-[110px] max-w-full">
               {level.conceptTitle}
             </span>
             <button

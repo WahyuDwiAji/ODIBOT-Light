@@ -639,6 +639,7 @@ export default function App() {
 
   return (
     <div className="w-full h-[100dvh] bg-slate-950 text-slate-100 flex flex-col overflow-hidden font-sans">
+      <OfflineIndicator />
       {screen === 'TITLE' ? (
         <TitleScreen
           onStartGame={handleStartCodingMission}
@@ -723,8 +724,6 @@ export default function App() {
           />
         </Suspense>
       )}
-
-      <OfflineIndicator />
 
       <Suspense fallback={<ModalFallback />}>
         {showConceptModal && (
